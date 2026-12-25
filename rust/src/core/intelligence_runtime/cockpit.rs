@@ -531,9 +531,7 @@ fn retry_blocked(failed_at: Option<std::time::SystemTime>, now: std::time::Syste
 /// (a deactivated Cockpit stays deactivated), outside CI, and after a failure
 /// at most once a day unless `retry_now`. Returns whether it installed one.
 pub(crate) fn install_if_missing(retry_now: bool) -> bool {
-    if installs_opted_out()
-        || crate::core::telemetry_consent::ci_detected(crate::core::host_env::var)
-    {
+    if installs_opted_out() || crate::core::host_env::ci_detected(crate::core::host_env::var) {
         return false;
     }
     if !matches!(availability(), Err(CockpitUnavailable::NotInstalled)) {

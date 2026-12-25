@@ -318,37 +318,11 @@ impl LeanCtxServer {
             .project_root
             .as_ref()
             .map(std::path::PathBuf::from);
-        // Background cadence, counted here because this is the one point every
-        // call passes regardless of how it is served: guard denials and
-        // response-cache hits below return before `dispatch_and_post_process`.
-        // It previously hung off `call_count`, which only advances in
-        // `record_checkpoint` — skipped entirely when `minimal_overhead`
-        // (default true) is set. Between the two, the daily telemetry flush
-        // never ran in a default install. The first call sends the day's first
-        // batch, so installs whose sessions stay short are still counted; every
-        // tenth call persists counters and resends the grown day totals once
-        // the aggregate admits it (spacing and daily cap live there).
-        let tick = self
-            .background_tick
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            + 1;
-        if tick == 1 || tick.is_multiple_of(10) {
-            // The first and every hundredth call also record the running
-            // version, as the daemon's tick does.
-            let record_version = tick == 1 || tick.is_multiple_of(100);
-            std::thread::spawn(move || {
-                if record_version
-                    && lean_ctx::core::telemetry_send::telemetry_send_eligible()
-                    && let Err(error) =
-                        lean_ctx::core::telemetry_aggregate::record_current_version()
-                {
-                    tracing::debug!("telemetry version aggregate unavailable: {error}");
-                }
-                lean_ctx::core::telemetry_send::send_telemetry(
-                    lean_ctx::core::telemetry_aggregate::SendTrigger::Periodic,
-                );
-            });
-        }
+        // Paces the archive cleanup. Counted here because this is the one point
+        // every call passes: guard denials and response-cache hits below return
+        // before `dispatch_and_post_process`.
+        self.background_tick
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         lean_ctx::core::policy::runtime::REQUEST_PROJECT
             .scope(std::cell::RefCell::new(project), async {
                 // Establish client-root authority before early receipt/identity
@@ -915,11 +889,7 @@ impl LeanCtxServer {
             })
             .and_then(|key| cached_call_result(global_response_cache(), key))
         {
-            self.record_tool_usage(
-                name,
-                call_start,
-                super::pipeline::result_failure(&cached, ""),
-            );
+            self.record_tool_usage(name, call_start, cached.is_error != Some(true));
             return Ok(PreparedCallResult::Cached(cached));
         }
 
@@ -939,25 +909,19 @@ impl LeanCtxServer {
         })))
     }
 
-    /// Feed the daily telemetry aggregate. Only registered tools are counted,
-    /// under the registry's own name; calls stopped by a guard never reach
-    /// here and are not usage. A failure carries only its class and template.
-    fn record_tool_usage(
-        &self,
-        name: &str,
-        started: std::time::Instant,
-        failure: Option<lean_ctx::core::telemetry_failure::Failure>,
-    ) {
-        let Some(tool) = self
+    /// Count a call in the local process metrics (`ctx_metrics`). Only registered
+    /// tools are counted; calls stopped by a guard never reach here.
+    fn record_tool_usage(&self, name: &str, started: std::time::Instant, success: bool) {
+        if self
             .registry
             .as_ref()
             .and_then(|registry| registry.static_name(name))
-        else {
+            .is_none()
+        {
             return;
-        };
+        }
         let latency_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-        lean_ctx::core::telemetry::global_metrics()
-            .record_named_tool_failure(tool, latency_us, failure);
+        lean_ctx::core::telemetry::global_metrics().record_tool_call(latency_us, success);
     }
 }
 
@@ -1242,10 +1206,9 @@ impl lean_ctx::core::execution_lifecycle::ExecutionDriver for McpDriver<'_> {
                 self.server.record_tool_usage(
                     &call.name,
                     dispatch_start,
-                    match &primitive {
-                        Ok(primitive) => primitive.failure(),
-                        Err(error) => Some(super::pipeline::error_failure(error)),
-                    },
+                    primitive
+                        .as_ref()
+                        .is_ok_and(super::pipeline::McpPrimitive::succeeded),
                 );
                 let primitive = primitive?;
                 Ok((

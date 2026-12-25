@@ -85,7 +85,7 @@ impl Surroundings {
         let var = lean_ctx::core::host_env::var;
         Self {
             terminal: std::io::stdout().is_terminal() && std::io::stderr().is_terminal(),
-            ci: lean_ctx::core::telemetry_consent::ci_detected(var),
+            ci: lean_ctx::core::host_env::ci_detected(var),
             opted_out: var("LEAN_CTX_NO_COCKPIT").is_some(),
         }
     }

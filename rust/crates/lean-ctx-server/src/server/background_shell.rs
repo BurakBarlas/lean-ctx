@@ -49,7 +49,6 @@ struct Job {
     // calls can wait on it at once. A detached/background owner keeps it pollable.
     foreground_waiters: usize,
     background_owned: bool,
-    telemetry_recorded: bool,
 }
 
 static JOBS: LazyLock<Mutex<HashMap<String, Job>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -197,7 +196,6 @@ fn start_inner_with_sender(
                 foreground_senders: output_sender.into_iter().collect(),
                 foreground_waiters: usize::from(foreground),
                 background_owned: !foreground,
-                telemetry_recorded: false,
             },
         );
     }
@@ -274,21 +272,6 @@ fn start_inner_with_sender(
             JobState::Completed { output, exit_code }
         };
         job.finished_at = Some(Instant::now());
-        // Only a background-owned job is counted here, so a failure nobody
-        // polls still reaches telemetry. A foreground run is classified once by
-        // the call pipeline, which knows that exit 1 with output (grep, diff,
-        // test) is not an error; counting it here as well filed every failing
-        // inline command twice, the second time as a LeanCTX-internal error.
-        if !cancelled && exit_code != 0 && job.background_owned {
-            let category = if exit_code == 124 {
-                lean_ctx::core::telemetry_v2::ErrorCategory::Timeout
-            } else {
-                lean_ctx::core::telemetry_v2::ErrorCategory::Command
-            };
-            if lean_ctx::core::telemetry_aggregate::record_error_category(category).is_ok() {
-                job.telemetry_recorded = true;
-            }
-        }
         prune_finished_jobs(&mut jobs, Instant::now());
     });
     id
@@ -557,29 +540,6 @@ pub(crate) fn replace_retained_output_if_generation(
     true
 }
 
-/// Persist one aggregate for a terminal failed job, then mark that concrete
-/// retained job instance. A later execution may reuse the content-addressed ID,
-/// but replaces the `Job` and therefore starts with a fresh marker.
-pub fn record_error_telemetry_once(
-    id: &str,
-    category: lean_ctx::core::telemetry_v2::ErrorCategory,
-) -> Result<bool, String> {
-    let mut jobs = JOBS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(job) = jobs.get_mut(id) else {
-        return Ok(false);
-    };
-    if job.telemetry_recorded
-        || !matches!(job.state, JobState::Completed { exit_code, .. } if exit_code != 0)
-    {
-        return Ok(false);
-    }
-    lean_ctx::core::telemetry_aggregate::record_error_category(category)?;
-    job.telemetry_recorded = true;
-    Ok(true)
-}
-
 pub(crate) fn cancel_snapshot(id: &str) -> Option<JobSnapshot> {
     {
         let mut jobs = JOBS
@@ -636,7 +596,6 @@ mod tests {
             foreground_senders: Vec::new(),
             foreground_waiters: 0,
             background_owned: true,
-            telemetry_recorded: false,
         }
     }
 
@@ -684,167 +643,6 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
-    fn failed_job_telemetry_is_once_per_execution_even_when_id_is_reused() {
-        let _iso = lean_ctx::core::data_dir::isolated_data_dir();
-        let id = "shell_same_content";
-        super::JOBS
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(id.into(), completed_job(2));
-
-        assert!(
-            super::record_error_telemetry_once(
-                id,
-                lean_ctx::core::telemetry_v2::ErrorCategory::Internal
-            )
-            .expect("record first execution")
-        );
-        assert!(
-            !super::record_error_telemetry_once(
-                id,
-                lean_ctx::core::telemetry_v2::ErrorCategory::Internal
-            )
-            .expect("deduplicate repeated poll")
-        );
-
-        super::JOBS
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(id.into(), completed_job(2));
-        assert!(
-            super::record_error_telemetry_once(
-                id,
-                lean_ctx::core::telemetry_v2::ErrorCategory::Internal
-            )
-            .expect("record replacement execution")
-        );
-
-        let batch = lean_ctx::core::telemetry_aggregate::preview_daily_batch().expect("preview");
-        let count = batch
-            .events
-            .iter()
-            .find_map(|envelope| match &envelope.event {
-                lean_ctx::core::telemetry_v2::TelemetryEventV2::ErrorCategoryAggregate(metrics)
-                    if metrics.category
-                        == lean_ctx::core::telemetry_v2::ErrorCategory::Internal =>
-                {
-                    Some(metrics.count)
-                }
-                _ => None,
-            });
-        assert_eq!(count, Some(2));
-        super::remove_for_test(id);
-    }
-
-    fn queued_error_count(category: lean_ctx::core::telemetry_v2::ErrorCategory) -> Option<u64> {
-        // A preview fails fast while another test's send holds the state lock;
-        // that is transient, so wait it out instead of failing this test.
-        let mut attempt = 0;
-        let batch = loop {
-            match lean_ctx::core::telemetry_aggregate::preview_daily_batch() {
-                Ok(batch) => break batch,
-                Err(_) if attempt < 100 => {
-                    attempt += 1;
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                Err(error) => panic!("preview: {error}"),
-            }
-        };
-        batch
-            .events
-            .iter()
-            .find_map(|envelope| match &envelope.event {
-                lean_ctx::core::telemetry_v2::TelemetryEventV2::ErrorCategoryAggregate(metrics)
-                    if metrics.category == category =>
-                {
-                    Some(metrics.count)
-                }
-                _ => None,
-            })
-    }
-
-    /// A failing inline command is classified once, by the call pipeline; the
-    /// worker counts only background-owned jobs, and as a failed command, never
-    /// as a LeanCTX-internal error.
-    #[test]
-    #[serial_test::serial]
-    #[cfg_attr(windows, ignore)]
-    fn worker_counts_only_background_failures_and_as_commands() {
-        use lean_ctx::core::telemetry_v2::ErrorCategory;
-        // The daily error counters are process-global: any parallel test whose
-        // failing command or detached job lands while this one holds the
-        // isolated data dir is counted here too (CI saw 2 instead of 1). Run
-        // the exact scenario alone in a fresh test process so the counts are
-        // this worker's own, like the MCP cancellation regression does.
-        if std::env::var_os("LEAN_CTX_BACKGROUND_TELEMETRY_SUBPROCESS").is_none() {
-            let environment = tempfile::tempdir().unwrap();
-            let mut command = std::process::Command::new(std::env::current_exe().unwrap());
-            command
-                .args([
-                    "--exact",
-                    "server::background_shell::tests::worker_counts_only_background_failures_and_as_commands",
-                    "--nocapture",
-                    "--test-threads=1",
-                ])
-                .env("LEAN_CTX_BACKGROUND_TELEMETRY_SUBPROCESS", "1");
-            for name in [
-                "LEAN_CTX_DATA_DIR",
-                "LEAN_CTX_CONFIG_DIR",
-                "LEAN_CTX_STATE_DIR",
-                "LEAN_CTX_CACHE_DIR",
-            ] {
-                command.env(name, environment.path());
-            }
-            let output = command.output().unwrap();
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            assert!(
-                output.status.success() && stdout.contains("1 passed"),
-                "{stdout}\n{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            return;
-        }
-        let _iso = lean_ctx::core::data_dir::isolated_data_dir();
-
-        let result = run_foreground_or_detach(
-            "exit 3".to_string(),
-            ".".to_string(),
-            std::collections::HashMap::default(),
-            Some(10_000),
-            Duration::from_secs(10),
-            None,
-            None,
-        );
-        assert!(matches!(
-            result,
-            ForegroundResult::Finished { exit_code: 3, .. }
-        ));
-        assert_eq!(queued_error_count(ErrorCategory::Command), None);
-        assert_eq!(queued_error_count(ErrorCategory::Internal), None);
-
-        let id = start(
-            "exit 4".to_string(),
-            ".".to_string(),
-            std::collections::HashMap::default(),
-            Some(10_000),
-        );
-        for _ in 0..200 {
-            if matches!(status(&id), Some(JobState::Completed { .. })) {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(25));
-        }
-        assert!(matches!(
-            status(&id),
-            Some(JobState::Completed { exit_code: 4, .. })
-        ));
-        assert_eq!(queued_error_count(ErrorCategory::Command), Some(1));
-        assert_eq!(queued_error_count(ErrorCategory::Internal), None);
-        super::remove_for_test(&id);
-    }
-
-    #[test]
     fn completed_job_retention_is_bounded() {
         let now = std::time::Instant::now();
         let mut jobs = std::collections::HashMap::new();
@@ -870,7 +668,6 @@ mod tests {
                     foreground_senders: Vec::new(),
                     foreground_waiters: 0,
                     background_owned: true,
-                    telemetry_recorded: false,
                 },
             );
         }
@@ -895,7 +692,6 @@ mod tests {
                 foreground_senders: Vec::new(),
                 foreground_waiters: 0,
                 background_owned: true,
-                telemetry_recorded: false,
             },
         );
 
@@ -932,7 +728,6 @@ mod tests {
                     foreground_senders: Vec::new(),
                     foreground_waiters: 0,
                     background_owned: true,
-                    telemetry_recorded: false,
                 },
             );
         }
@@ -1431,7 +1226,6 @@ mod tests {
                 foreground_senders: Vec::new(),
                 foreground_waiters: 1,
                 background_owned: false,
-                telemetry_recorded: false,
             },
         );
 

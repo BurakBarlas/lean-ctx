@@ -518,10 +518,8 @@
     {
       "id": 60,
       "title": "non-mandatory telemetry failure does not break safe delivery",
-      "status": "proven",
-      "tests": [
-        "lib:tools::registered::ctx_read::gateway_tests::broken_telemetry_never_blocks_or_unmasks_a_read"
-      ]
+      "status": "external",
+      "evidence": "Not applicable in this fork: the engine contains no telemetry that could fail."
     }
   ],
   "bypass": [

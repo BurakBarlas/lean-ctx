@@ -209,7 +209,6 @@ pub(super) fn run_mcp_server() -> Result<()> {
         // the client timeouts it was meant to prevent. True crash loops die
         // before this line, so their detection is unaffected.
         core::startup_guard::reset_crash_loop(core::startup_guard::MCP_PROCESS_NAME);
-        core::telemetry_features::record_mcp_session_start();
         // Hosts that keep stdin open and outlive the thread (Codex app-server)
         // trigger neither EOF nor the parent watchdog: release memory when
         // idle, and exit when the operator opted in.
@@ -230,18 +229,13 @@ pub(super) fn run_mcp_server() -> Result<()> {
                 }
             }
         }
-        // Persist calls since the last periodic fold, then flush them so the
-        // session's usage reaches the server today (bounded network wait).
+        // Persist the client sessions this server still holds.
         let stage = std::time::Instant::now();
         let _ = tokio::task::spawn_blocking(|| {
             lean_ctx_server::server::client_sessions::ended();
-            core::telemetry_features::record_mcp_session_end();
-            lean_ctx::core::telemetry_send::send_telemetry(
-                core::telemetry_aggregate::SendTrigger::Exit,
-            )
         })
         .await;
-        let stage = lean_ctx_server::tools::shutdown_stage("telemetry", stage);
+        let stage = lean_ctx_server::tools::shutdown_stage("client_sessions", stage);
 
         server_handle.shutdown().await;
         let stage = lean_ctx_server::tools::shutdown_stage("server shutdown", stage);
@@ -409,10 +403,6 @@ fn spawn_parent_watchdog() {
                         // hand-rolled copy here used to miss the predictor + feedback.
                         core::tool_lifecycle::flush_all_at_exit();
                         lean_ctx_server::server::client_sessions::ended();
-                        core::telemetry_features::record_mcp_session_end();
-                        lean_ctx::core::telemetry_send::send_telemetry(
-                            core::telemetry_aggregate::SendTrigger::Exit,
-                        );
                         std::process::exit(0);
                     }
                 }

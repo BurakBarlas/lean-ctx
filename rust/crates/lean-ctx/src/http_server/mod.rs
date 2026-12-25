@@ -1364,7 +1364,6 @@ pub async fn serve_ipc(cfg: HttpServerConfig, addr: lean_ctx::ipc::DaemonAddr) -
     lean_ctx::core::request_ledger::start_serving("daemon");
     lean_ctx::core::context_kernel::startup::initialize();
 
-    lean_ctx::core::telemetry_send::spawn_daemon_telemetry();
     lean_ctx::core::context_admission::receipt_store::retention::maintain_at_startup();
     // One Cloud scheduler per machine (the daemon is the singleton).
     lean_ctx_cloud::scheduler::spawn(&lean_ctx::core::config::Config::load().cloud);

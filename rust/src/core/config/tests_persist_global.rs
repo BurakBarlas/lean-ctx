@@ -94,28 +94,28 @@ fn update_global_at_refuses_unparseable_and_leaves_file_untouched() {
 #[test]
 fn update_global_at_loads_its_own_base_not_the_callers() {
     let (_dir, path) = tmp_config();
-    std::fs::write(&path, "[telemetry]\nenabled = true\n").unwrap();
+    std::fs::write(&path, "update_check_disabled = false\n").unwrap();
 
     let stale = Config::load_global_from(&path);
-    assert!(stale.telemetry.enabled);
+    assert!(!stale.update_check_disabled);
 
     // The file moves on underneath the holder of `stale`.
-    std::fs::write(&path, "[telemetry]\nenabled = false\n").unwrap();
+    std::fs::write(&path, "update_check_disabled = true\n").unwrap();
 
-    let mut seen_enabled = None;
+    let mut seen_disabled = None;
     Config::update_global_at(&path, |on_disk| {
-        seen_enabled = Some(on_disk.telemetry.enabled);
+        seen_disabled = Some(on_disk.update_check_disabled);
         on_disk.max_ram_percent = 42;
     })
     .expect("update must succeed");
 
     assert_eq!(
-        seen_enabled,
-        Some(false),
+        seen_disabled,
+        Some(true),
         "the closure's base is loaded inside the call, so it reflects the file"
     );
     let reloaded: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    assert!(!reloaded.telemetry.enabled);
+    assert!(reloaded.update_check_disabled);
     assert_eq!(reloaded.max_ram_percent, 42);
 }
 

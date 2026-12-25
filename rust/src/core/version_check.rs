@@ -25,6 +25,10 @@ fn now_secs() -> u64 {
 }
 
 fn read_cache() -> Option<VersionCache> {
+    // A cache an upstream build left behind must not advertise its release.
+    if !crate::core::updater::UPSTREAM_UPDATES {
+        return None;
+    }
     let path = cache_path()?;
     let content = std::fs::read_to_string(path).ok()?;
     serde_json::from_str(&content).ok()
@@ -87,6 +91,9 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 /// Non-blocking, fire-and-forget. Skips if cache is fresh (<24h).
 /// Respects `update_check_disabled` config and `LEAN_CTX_NO_UPDATE_CHECK` env var.
 pub fn check_background() {
+    if !crate::core::updater::UPSTREAM_UPDATES {
+        return;
+    }
     let cfg = super::config::Config::load();
     if cfg.update_check_disabled_effective() {
         return;

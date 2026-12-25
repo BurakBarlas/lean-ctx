@@ -188,6 +188,9 @@ pub fn retired_key(path: &str) -> Option<&'static RetiredKey> {
     if path.split('.').take(3).eq(MOVED_CACHE_FROM) {
         return Some(&MOVED_CACHE);
     }
+    if path.split('.').next() == Some("telemetry") {
+        return Some(&REMOVED_TELEMETRY);
+    }
     RETIRED_KEYS.iter().find(|key| {
         path == key.path
             || path
@@ -197,6 +200,15 @@ pub fn retired_key(path: &str) -> Option<&'static RetiredKey> {
 }
 
 static MOVED_CACHE: RetiredKey = retired("ocla.delivery.cache", "moved to `[cache]`");
+
+/// `[telemetry]` has no effect: this fork contains no telemetry. Named here so
+/// `doctor` explains it, but deliberately not in [`RETIRED_KEYS`]: the migration
+/// would delete a saved `enabled = false`, and an upstream LeanCTX that reads
+/// the same config later would then send again.
+static REMOVED_TELEMETRY: RetiredKey = retired(
+    "telemetry",
+    "this fork has no telemetry; an opt-out is kept for upstream builds",
+);
 
 /// Removes retired keys from a config document (root and every
 /// `[profiles.<name>]` overlay) and moves `[ocla.delivery.cache]` into
@@ -375,6 +387,7 @@ ccr_store_dropped = false
         assert!(retired_key("ocla.delivery.cache.l2_ttl_secs").is_some());
         assert!(retired_key("shadow.auto_record").is_some());
         assert!(retired_key("gain.auto_publish").is_some());
+        assert!(retired_key("telemetry.enabled").is_some());
         assert!(retired_key("shadow.enabled").is_none());
         assert!(retired_key("cache.l2_ttl_secs").is_none());
         assert!(retired_key("session_token_limit_x").is_none());

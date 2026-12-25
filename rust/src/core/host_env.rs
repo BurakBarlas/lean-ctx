@@ -5,7 +5,7 @@
 //! Some AI clients start MCP servers with an allowlisted environment: Codex
 //! passes only `HOME`, `PATH`, `USER`, `LANG` and a few more. A server started
 //! that way cannot see `CI`, `DO_NOT_TRACK` or `LEAN_CTX_TELEMETRY`, so a CI
-//! job reported as a local machine and an opt-out set in the shell did not
+//! job looked like a local machine and an opt-out set in the shell did not
 //! reach the server. On Linux the nearest ancestor that sets one of the
 //! `HOST_KEYS` supplies it when this process has none. Only those keys are
 //! kept; the rest of an ancestor's environment is never stored.
@@ -13,12 +13,42 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+/// Environment variables that mark a CI or build job. Each one is also a
+/// `HOST_KEYS` entry.
+pub(crate) const CI_MARKERS: &[&str] = &[
+    "GITHUB_ACTIONS",
+    "GITLAB_CI",
+    "BUILDKITE",
+    "CIRCLECI",
+    "TRAVIS",
+    "JENKINS_URL",
+    "TF_BUILD",
+    "TEAMCITY_VERSION",
+    "BITBUCKET_BUILD_NUMBER",
+    "CODEBUILD_BUILD_ID",
+    "DRONE",
+    "APPVEYOR",
+    "SEMAPHORE",
+    "HEROKU_TEST_RUN_ID",
+    "CONTINUOUS_INTEGRATION",
+];
+
+/// Pure CI detection over an environment lookup. `CI` counts unless it is
+/// explicitly false; the vendor markers count whenever they are non-empty.
+pub fn ci_detected(lookup: impl Fn(&str) -> Option<String>) -> bool {
+    let set = |key: &str| lookup(key).is_some_and(|value| !value.trim().is_empty());
+    let ci_flag = lookup("CI").is_some_and(|value| {
+        let value = value.trim().to_ascii_lowercase();
+        !value.is_empty() && value != "false" && value != "0"
+    });
+    ci_flag || CI_MARKERS.iter().any(|key| set(key))
+}
+
 /// Keys looked up in ancestors: consent, CI and runtime-environment markers.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const HOST_KEYS: &[&str] = &[
     "DO_NOT_TRACK",
     "LEAN_CTX_TELEMETRY",
-    "LEAN_CTX_TELEMETRY_IN_CI",
     "CI",
     "GITHUB_ACTIONS",
     "GITLAB_CI",
@@ -200,7 +230,7 @@ mod tests {
 
     #[test]
     fn every_ci_marker_is_a_host_key() {
-        for marker in crate::core::telemetry_consent::CI_MARKERS {
+        for marker in super::CI_MARKERS {
             assert!(HOST_KEYS.contains(marker), "{marker}");
         }
     }

@@ -63,7 +63,6 @@ impl Default for Config {
             crush_verbatim_json: false,
             slow_command_threshold_ms: 5000,
             theme: serde_defaults::default_theme(),
-            telemetry: TelemetryConfig::default(),
             cloud: crate::core::config::cloud::CloudConfig::default(),
             cost: CostConfig::default(),
             decision_loop: DecisionLoopConfig::default(),

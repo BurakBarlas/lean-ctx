@@ -657,12 +657,19 @@ pub const FEATURE_METRICS_SHARING: &str = "instance_metrics_sharing";
 /// What the hello says about metrics sharing (F29): `[cloud] metrics_upload`
 /// (the switch the metrics uploader obeys, `false` after "connect without
 /// sharing" or `config set cloud.metrics_upload false`), only while the
-/// enrolled Cloud announced [`FEATURE_METRICS_SHARING`]; `None` otherwise.
+/// enrolled Cloud announced [`FEATURE_METRICS_SHARING`] and may receive them
+/// ([`crate::metrics_v2::upload::released`]); `None` otherwise.
 pub fn metrics_sharing(
     store: &crate::CloudStore,
     config: &crate::config::CloudConfig,
 ) -> Option<bool> {
-    crate::session_ref::announced(store, FEATURE_METRICS_SHARING).then_some(config.metrics_upload)
+    let receives = store
+        .instance()
+        .ok()
+        .flatten()
+        .is_some_and(|instance| crate::metrics_v2::upload::released(&instance.url));
+    (receives && crate::session_ref::announced(store, FEATURE_METRICS_SHARING))
+        .then_some(config.metrics_upload)
 }
 
 /// `hello` with the top-level `metrics_sharing` member when `sharing` is

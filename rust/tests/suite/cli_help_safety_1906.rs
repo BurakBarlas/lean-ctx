@@ -120,8 +120,7 @@ impl Sandbox {
     }
 
     /// Like `run`, but with a terminal on stdin and stderr — a person typing
-    /// the command — and telemetry eligible also on a CI runner, so the
-    /// first-command disclosure is reachable.
+    /// the command — so first-command notices are reachable.
     fn run_on_terminal(&self, args: &[&str]) -> ExitStatus {
         let (master, slave) = super::mcp_pty_startup_1595::openpty_pair();
         let stdin = slave.try_clone().expect("dup pty slave for stdin");
@@ -133,10 +132,8 @@ impl Sandbox {
             .env("LEAN_CTX_DATA_DIR", self.dir("data"))
             .env("LEAN_CTX_HOOK_CHILD", "1")
             .env("LEAN_CTX_NO_UPDATE_CHECK", "1")
-            .env("LEAN_CTX_TELEMETRY_IN_CI", "1")
             .env("SHELL", "/bin/zsh")
             .env_remove("DO_NOT_TRACK")
-            .env_remove("LEAN_CTX_TELEMETRY")
             .env_remove("CLAUDE_CONFIG_DIR")
             .env_remove("CODEX_HOME")
             .env_remove("XDG_CONFIG_HOME")
@@ -233,13 +230,10 @@ fn every_command_short_help_is_side_effect_free() {
     sweep("-h");
 }
 
-/// The piped sweeps above never reach the first-command telemetry disclosure,
-/// which needs a terminal. On one, a help request must still write nothing —
-/// while the same sandbox shape with an ordinary command does record the
-/// disclosure as shown, so the first half cannot pass by the disclosure being
-/// unreachable here.
+/// The piped sweeps above never reach the notices of a first interactive
+/// command. On a terminal, a help request must still write nothing.
 #[test]
-fn first_interactive_help_writes_nothing_and_an_ordinary_command_still_discloses() {
+fn first_interactive_help_writes_nothing() {
     for flag in ["--help", "-h"] {
         let sandbox = Sandbox::new();
         let status = sandbox.run_on_terminal(&["gain", flag]);
@@ -247,17 +241,6 @@ fn first_interactive_help_writes_nothing_and_an_ordinary_command_still_discloses
         let written = sandbox.written();
         assert!(written.is_empty(), "`gain {flag}` wrote files: {written:?}");
     }
-
-    let sandbox = Sandbox::new();
-    let status = sandbox.run_on_terminal(&["cheat"]);
-    assert!(status.success(), "`cheat`: {status}");
-    let written = sandbox.written();
-    assert!(
-        written
-            .iter()
-            .any(|path| path.ends_with("telemetry_notice_version")),
-        "an ordinary first command left no disclosure marker: {written:?}"
-    );
 }
 
 #[test]

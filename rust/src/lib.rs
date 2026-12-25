@@ -41,7 +41,6 @@ pub mod proxy_autostart;
 // ---------------------------------------------------------------------------
 // Pillar: Cloud — hosted API, accounts, sync, billing edge
 // ---------------------------------------------------------------------------
-pub mod telemetry_transport;
 
 // ---------------------------------------------------------------------------
 // Shared — CLI, IPC, config, diagnostics, setup

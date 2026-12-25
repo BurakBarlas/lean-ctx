@@ -1074,9 +1074,6 @@ new_paths = [
   "rust/src/core/intelligence_runtime/lease.rs",
   "rust/src/core/intelligence_runtime/license.rs",
   "rust/src/core/secure_fs.rs",
-  "rust/src/core/telemetry_send.rs",
-  "rust/src/telemetry_transport.rs",
-  "rust/src/telemetry_transport_tests.rs",
   "rust/tests/fixtures/filter-pack-vectors/ch-ahv-iban-us-ssn-v1.json",
   "rust/tests/suite/cloud_bus_control.rs",
   "rust/tests/suite/cloud_bus_cross_instance.rs",
@@ -1969,8 +1966,6 @@ new_paths = [
   # 3.12.0 Cockpit start and terminal redirects (engine/stage1).
   # 3.12.1: failure-template scrubber, ctx_edit repeats, withheld audit and
   # report export, hook permission mirroring (engine/engine-fix).
-  "rust/examples/retemplate_failure_messages.rs",
-  "rust/src/core/failure_template_tests.rs",
   "rust/src/core/failure_vocabulary.rs",
   # 3.12.1 optplan: governor hook, partial shell runs, lossless collapse,
   # secret gate, ctx_read symbol (lean-ctx-af, integration/optplan).
@@ -2494,7 +2489,6 @@ new_paths = [
   "rust/crates/lean-ctx/src/cli/tasks_cmd.rs",
   "rust/crates/lean-ctx/src/cli/tasks_vault.rs",
   "rust/crates/lean-ctx/src/cli/tee_cmd.rs",
-  "rust/crates/lean-ctx/src/cli/telemetry_cmd.rs",
   "rust/crates/lean-ctx/src/cli/theme_cmd.rs",
   "rust/crates/lean-ctx/src/cli/tools_health_cmd.rs",
   "rust/crates/lean-ctx/src/cli/triage_cmd.rs",
@@ -2521,7 +2515,6 @@ new_paths = [
   "rust/crates/lean-ctx/src/dashboard/routes/context/overlay.rs",
   "rust/crates/lean-ctx/src/dashboard/routes/decisions.rs",
   "rust/crates/lean-ctx/src/dashboard/routes/doctor.rs",
-  "rust/crates/lean-ctx/src/dashboard/routes/feedback.rs",
   "rust/crates/lean-ctx/src/dashboard/routes/gateway_connect.rs",
   "rust/crates/lean-ctx/src/dashboard/routes/gateway_receipts.rs",
   "rust/crates/lean-ctx/src/dashboard/routes/gateway_stages.rs",
@@ -2552,7 +2545,6 @@ new_paths = [
   "rust/crates/lean-ctx/src/dashboard/routes/solution.rs",
   "rust/crates/lean-ctx/src/dashboard/routes/stats.rs",
   "rust/crates/lean-ctx/src/dashboard/routes/system.rs",
-  "rust/crates/lean-ctx/src/dashboard/routes/telemetry.rs",
   "rust/crates/lean-ctx/src/dashboard/routes/tools.rs",
   "rust/crates/lean-ctx/src/dashboard/routes/usage_breakdown.rs",
   "rust/crates/lean-ctx/src/dashboard/tests.rs",
@@ -2845,7 +2837,6 @@ new_paths = [
   "rust/crates/lean-ctx-server/src/server/call_tool/pipeline_savings.rs",
   "rust/crates/lean-ctx-server/src/server/call_tool/pipeline_savings_tests.rs",
   "rust/crates/lean-ctx-server/src/server/call_tool/pipeline_shell_effects.rs",
-  "rust/crates/lean-ctx-server/src/server/call_tool/pipeline_telemetry.rs",
   "rust/crates/lean-ctx-server/src/server/call_tool/pipeline_terminal.rs",
   "rust/crates/lean-ctx-server/src/server/call_tool/pipeline_test_driver.rs",
   "rust/crates/lean-ctx-server/src/server/call_tool/pipeline_tests.rs",
@@ -3515,7 +3506,7 @@ new_paths = [
   # Test modules split out of cockpit.rs and config/sections.rs for the LOC gate (own work, Apache-2.0).
   "rust/src/core/intelligence_runtime/cockpit_tests.rs",
   "rust/src/core/config/sections_tests.rs",
-  # LeanCTX Code presence marker, doctor hint and funnel telemetry (rel12 WP7; own work, Apache-2.0).
+  # LeanCTX Code presence marker, doctor hint (rel12 WP7; own work, Apache-2.0).
   "docs/contracts/app-presence-v1.md",
   "docs/contracts/task-receipt-v1.md",
   "rust/crates/lean-ctx/src/cli/dispatch/app_hint.rs",

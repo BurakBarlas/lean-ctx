@@ -100,25 +100,17 @@ pub fn run() {
             lean_ctx_ext::core::logging::init_cli_logging();
         }
     }
-    // `<command> --help` only prints usage (#1906): no notice and no counter,
-    // so asking for help never creates telemetry state on disk.
+    // `<command> --help` only prints usage (#1906): no notice, so
+    // asking for help never creates state on disk.
     let help_only = args.len() > 1 && cmd_help::is_help_request(&args[1], &args[2..]);
-    // Default-on telemetry is disclosed once on the first interactive command;
-    // setup and `telemetry` print the same disclosure themselves.
+    // One-time notices on the first interactive command; setup prints its own.
     if !enters_mcp
         && !help_only
         && !is_server_mode(&args)
-        && !matches!(args.get(1).map(String::as_str), Some("setup" | "telemetry"))
+        && !matches!(args.get(1).map(String::as_str), Some("setup"))
     {
-        lean_ctx::core::telemetry_consent::maybe_show_notice();
-        lean_ctx::core::telemetry_notices::maybe_show();
         lean_ctx::core::pathjail_scope::maybe_show_default_notice();
     }
-    // Counts the command (from a closed list, never its arguments).
-    if !enters_mcp && !help_only && !is_server_mode(&args) {
-        lean_ctx::core::telemetry_features::record_cli(&args);
-    }
-
     if args.len() > 1 {
         let rest = args[2..].to_vec();
 
@@ -1097,10 +1089,6 @@ pub fn run() {
             }
             "cheat" | "cheatsheet" | "cheat-sheet" => {
                 super::cmd_cheatsheet();
-                return;
-            }
-            "telemetry" => {
-                super::telemetry_cmd::cmd_telemetry(&rest);
                 return;
             }
             "cloud" => {

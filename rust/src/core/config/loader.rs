@@ -684,26 +684,15 @@ impl Config {
     // `merge_local` is in `merge.rs` (extracted for #660 LOC gate).
 
     /// Consolidate legacy changes into one recoverable config transaction.
-    /// A saved telemetry opt-out is never changed here: `enabled = false` turns
-    /// telemetry off with or without a `preference`. (3.11.1 to 3.12.26
-    /// re-enabled it once when no preference was recorded, keyed on a state
-    /// file, so a synced or provisioned config lost its opt-out.)
     pub(crate) fn migrate_v4_config_on_disk(&mut self) {
-        let opted_out = self.telemetry.explicitly_disabled();
-        Self::persist_v4_migration(opted_out);
-        if self.cloud.contribute_enabled {
-            self.cloud.contribute_enabled = false;
-            if !opted_out {
-                self.telemetry.enabled = true;
-                self.telemetry.preference = super::TelemetryPreference::ExplicitlyEnabled;
-            }
-        }
+        Self::persist_v4_migration();
+        self.cloud.contribute_enabled = false;
     }
 
     /// Writes the migrated document through the config migration journal. A
     /// read-only (declaratively managed) config keeps exactly what its owner
     /// wrote.
-    fn persist_v4_migration(preserve_opt_out: bool) {
+    fn persist_v4_migration() {
         let Some(path) = Self::path() else {
             return;
         };
@@ -715,17 +704,14 @@ impl Config {
         let Ok(raw) = std::fs::read_to_string(path) else {
             return;
         };
-        let migrated = match Self::migrate_v4_config_document(
-            &raw,
-            environment_config_profile().as_deref(),
-            preserve_opt_out,
-        ) {
-            Ok(migrated) => migrated,
-            Err(error) => {
-                tracing::warn!("config migration failed: {error}");
-                return;
-            }
-        };
+        let migrated =
+            match Self::migrate_v4_config_document(&raw, environment_config_profile().as_deref()) {
+                Ok(migrated) => migrated,
+                Err(error) => {
+                    tracing::warn!("config migration failed: {error}");
+                    return;
+                }
+            };
         if let Some(updated) = migrated
             && let Err(error) = crate::config_io::write_atomic_config_migration_checked(
                 path,
@@ -742,29 +728,8 @@ impl Config {
     pub(super) fn migrate_v4_config_document(
         raw: &str,
         selected_profile: Option<&str>,
-        preserve_opt_out: bool,
     ) -> Result<Option<String>, String> {
-        let document = raw
-            .parse::<toml_edit::DocumentMut>()
-            .map_err(|error| error.to_string())?;
-        let legacy_telemetry = document
-            .get("cloud")
-            .and_then(|table| table.get("contribute_enabled"))
-            .and_then(toml_edit::Item::as_bool)
-            == Some(true);
-        // Either key alone is an opt-out, also when the selected profile
-        // currently overrides it.
-        let persisted_opt_out = document.get("telemetry").is_some_and(|table| {
-            table.get("enabled").and_then(toml_edit::Item::as_bool) == Some(false)
-                || table.get("preference").and_then(toml_edit::Item::as_str)
-                    == Some("explicitly_disabled")
-        });
-        let mut updated = if legacy_telemetry {
-            migrate_legacy_contribute_document(raw, preserve_opt_out || persisted_opt_out)
-                .ok_or_else(|| "invalid legacy telemetry configuration".to_string())?
-        } else {
-            raw.to_string()
-        };
+        let mut updated = raw.to_string();
         if let Some(next) = Self::validated_v3_compression_document(&updated, selected_profile)? {
             updated = next;
         }
@@ -879,7 +844,7 @@ impl Config {
 
     /// Strict variant of [`Config::load_global`]: an unreadable or unparseable
     /// global config is an error instead of silently becoming the defaults.
-    /// Consent-gated paths (telemetry send) must use this so a corrupt file
+    /// Paths that need the user's saved choice must use this so a corrupt file
     /// never turns into default-on behaviour.
     pub fn try_load_global() -> Result<Self, super::error::LeanCtxError> {
         let path = Self::path().ok_or_else(|| {
@@ -1162,18 +1127,8 @@ fn allows_automatic_config_migration(path: &Path) -> bool {
     })
 }
 
-fn migrate_legacy_contribute_document(raw: &str, preserve_opt_out: bool) -> Option<String> {
-    let mut document = raw.parse::<toml_edit::DocumentMut>().ok()?;
-    document["cloud"]["contribute_enabled"] = toml_edit::value(false);
-    if !preserve_opt_out {
-        document["telemetry"]["enabled"] = toml_edit::value(true);
-        document["telemetry"]["preference"] = toml_edit::value("explicitly_enabled");
-    }
-    Some(document.to_string())
-}
-
 #[cfg(test)]
-mod telemetry_migration_tests {
+mod automatic_migration_tests {
     use super::*;
 
     #[test]
@@ -1195,35 +1150,5 @@ mod telemetry_migration_tests {
         assert!(!allows_automatic_config_migration(
             &directory.path().join("missing.toml")
         ));
-    }
-
-    #[test]
-    fn legacy_opt_in_becomes_explicit_and_send_eligible() {
-        let migrated = migrate_legacy_contribute_document(
-            "# keep me\n[cloud]\ncontribute_enabled = true\n",
-            false,
-        )
-        .expect("valid TOML");
-        assert!(migrated.contains("# keep me"));
-        let cfg: Config = toml::from_str(&migrated).expect("migrated config");
-        assert!(!cfg.cloud.contribute_enabled);
-        assert!(cfg.telemetry.enabled);
-        assert_eq!(
-            cfg.telemetry.preference,
-            super::super::TelemetryPreference::ExplicitlyEnabled
-        );
-        assert!(cfg.telemetry.send_eligible(None, None));
-    }
-
-    #[test]
-    fn legacy_contribute_never_overrides_explicit_opt_out() {
-        let migrated = migrate_legacy_contribute_document(
-            "[cloud]\ncontribute_enabled = true\n[telemetry]\nenabled = false\n",
-            true,
-        )
-        .expect("valid TOML");
-        let cfg: Config = toml::from_str(&migrated).expect("migrated config");
-        assert!(!cfg.cloud.contribute_enabled);
-        assert!(cfg.telemetry.explicitly_disabled());
     }
 }

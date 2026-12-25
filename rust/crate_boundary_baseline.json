@@ -28,7 +28,6 @@
     "core::sensitivity",
     "core::session",
     "core::solution_tracker",
-    "core::telemetry_consent",
     "core::workspace_trust",
     "rules_inject",
     "test_env"

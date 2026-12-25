@@ -1723,9 +1723,18 @@ fn metrics_allowed(
     do_not_track: Option<&str>,
     telemetry: Option<&str>,
 ) -> bool {
-    released
-        && metrics_upload
-        && !lean_ctx::core::config::TelemetryConfig::environment_disables(do_not_track, telemetry)
+    released && metrics_upload && !environment_opts_out(do_not_track, telemetry)
+}
+
+/// `DO_NOT_TRACK=1` or a `LEAN_CTX_TELEMETRY` spelling of "off".
+fn environment_opts_out(do_not_track: Option<&str>, telemetry: Option<&str>) -> bool {
+    do_not_track.is_some_and(|value| value.trim() == "1")
+        || telemetry.is_some_and(|value| {
+            matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "off" | "false" | "0" | "no"
+            )
+        })
 }
 
 /// Switch usage metrics on where the workspace still waits for a first

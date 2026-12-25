@@ -43,9 +43,6 @@ pub struct Config {
     pub slow_command_threshold_ms: u64,
     #[serde(default = "serde_defaults::default_theme")]
     pub theme: String,
-    /// Privacy-safe default-on telemetry with explicit and environment opt-outs.
-    #[serde(default)]
-    pub telemetry: TelemetryConfig,
     /// LeanCTX | Cloud connector (`[cloud]`; the 3.12 table `[cloud]` is read
     /// as an alias, `core::config::renamed`).
     #[serde(default)]

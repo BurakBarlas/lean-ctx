@@ -204,11 +204,6 @@ pub(crate) struct Decision {
     pub receipt: Option<Receipt>,
     /// Stats of an applied R1.read hit (dashboard counters, as before).
     read_stats: Option<read_dedup::DedupHit>,
-    /// The payload's `session_id` when the hook handled a host tool call
-    /// (never one of LeanCTX's own MCP tools, which the MCP server counts
-    /// itself): the host session whose hook-call counter this call bumps, so
-    /// that session's MCP server does not report it as empty.
-    hook_session: Option<String>,
     /// The text that replaced the native output (stdout or file content) of
     /// an applied content rule (R2, R4, R5); [`repl`] replays it into a Code
     /// Mode REPL result.
@@ -257,7 +252,6 @@ impl Decision {
             },
             receipt: Some(receipt),
             read_stats: None,
-            hook_session: None,
             view: None,
         }
     }
@@ -305,9 +299,6 @@ pub fn handle_govern() {
     }
     if let Some(receipt) = &decision.receipt {
         receipt.record();
-    }
-    if let Some(session) = &decision.hook_session {
-        lean_ctx::core::telemetry_features::record_hook_call(session);
     }
 }
 
@@ -366,7 +357,7 @@ pub(crate) fn decide(input: &str, policy: &Policy) -> Decision {
     if repl::is_inner_call(&v) {
         return repl::inner(&v, tool.as_deref(), policy, session_id);
     }
-    let mut decision = match tool.as_deref() {
+    match tool.as_deref() {
         Some(repl::REPL_TOOL) => repl::shape(&v, policy, session_id),
         Some(repl::POLL_TOOL) => repl::shape_poll(&v, policy, session_id),
         Some("Read") => read(&v, policy, session_id),
@@ -378,20 +369,7 @@ pub(crate) fn decide(input: &str, policy: &Policy) -> Decision {
             Decision::default()
         }
         _ => Decision::default(),
-    };
-    if tool.as_deref().is_some_and(counts_as_hook_call) {
-        decision.hook_session = Some(session_id.to_owned());
     }
-    decision
-}
-
-/// Whether a handled tool call counts toward `mcp.session.hook_calls`:
-/// LeanCTX's own MCP tools (`mcp__lean-ctx__*`, e.g. `ctx_read` under the
-/// R1 matcher) are already counted by the MCP server and stay out.
-fn counts_as_hook_call(tool: &str) -> bool {
-    !["mcp__lean-ctx__", "mcp__lean_ctx__"]
-        .iter()
-        .any(|prefix| tool.starts_with(prefix))
 }
 
 fn purge(session_id: &str) {

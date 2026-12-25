@@ -815,16 +815,11 @@ fn policy_off_drops_the_buffer_and_a_refusal_holds_until_a_newer_policy() {
     );
 }
 
+/// This fork's promise: no remote Cloud ever receives usage data.
 #[test]
-fn every_cloud_is_released_with_the_owner_go() {
-    // Owner go 03.11.2026 (3.12.1): real Clouds receive, with or without the
-    // test switch; what is shared stays consent- and policy-gated.
-    assert!(super::upload::released("https://cloud.leanctx.com"));
-    let _lock = lean_ctx::core::data_dir::test_env_lock();
-    lean_ctx::test_env::set_var(super::upload::TEST_SWITCH_ENV, "fake-wire");
-    assert!(super::upload::released("http://127.0.0.1:4100"));
-    assert!(super::upload::released("https://cloud.leanctx.com"));
-    lean_ctx::test_env::remove_var(super::upload::TEST_SWITCH_ENV);
+fn no_remote_cloud_receives_usage_data() {
+    assert!(!super::upload::released("https://cloud.leanctx.com"));
+    assert!(!super::upload::released("https://127.0.0.1.example.com"));
     assert!(super::upload::released("http://127.0.0.1:4100"));
 }
 

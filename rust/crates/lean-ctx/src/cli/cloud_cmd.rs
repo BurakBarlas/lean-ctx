@@ -1076,10 +1076,10 @@ fn metrics(config: &CloudConfig, args: &[String]) -> Result<(), CloudError> {
         return Ok(());
     }
     if wants("confirm") {
-        // Before the release there is nothing to confirm: say so, ask nothing.
+        // Nothing is ever uploaded to a remote Cloud: say so, ask nothing.
         if !upload::released(&instance.url) {
             println!(
-                "Usage metrics are not released yet: nothing is shared with {workspace}, so there is nothing to confirm."
+                "This fork uploads no usage metrics: nothing is shared with {workspace}, so there is nothing to confirm."
             );
             return Ok(());
         }

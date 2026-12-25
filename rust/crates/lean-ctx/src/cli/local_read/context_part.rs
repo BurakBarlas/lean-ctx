@@ -14,9 +14,9 @@
 //! - `session.handoff`: `lean-ctx session handoff --json --session ID`.
 //! - `session.value`: `lean-ctx session value --json --session ID`, the
 //!   receipt document of `lean-ctx value --session ID --json`.
-//! - `update.status`, `security.status`, `telemetry.status`: `lean-ctx
-//!   update|security|telemetry status --json`. Versions, switches and
-//!   counts only: no paths, digests, secrets or installation id.
+//! - `update.status`, `security.status`: `lean-ctx update|security status
+//!   --json`. Versions, switches and counts only: no paths, digests or
+//!   secrets.
 //!
 //! Every document is a function of the stored data: nothing generates a
 //! timestamp or counter. Wired as one `local_read::Part`.
@@ -134,16 +134,6 @@ pub(crate) const ROUTES: &[Route] = &[
         project: Project::None,
         names: None,
     },
-    Route {
-        kind: "telemetry.status",
-        method: Method::Get,
-        path: "/v1/local/telemetry/status",
-        cli: &["telemetry", "status", "--json"],
-        action: &["status"],
-        params: &[],
-        project: Project::None,
-        names: None,
-    },
 ];
 
 /// This part's document kinds (sorted).
@@ -155,7 +145,6 @@ pub(crate) const KINDS: &[&str] = &[
     "session.context",
     "session.handoff",
     "session.value",
-    "telemetry.status",
     "update.status",
 ];
 
@@ -165,7 +154,6 @@ pub(crate) const COMMANDS: &[(&str, &[&str])] = &[
     ("overlays", &["list", "remove"]),
     ("security", &["status"]),
     ("session", &["context", "handoff", "value"]),
-    ("telemetry", &["status"]),
     ("update", &["status"]),
 ];
 
@@ -671,74 +659,6 @@ fn build_security() -> SecurityDoc {
     )
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
-pub(crate) struct TelemetryDoc {
-    /// The saved preference: `enabled` or `disabled`.
-    pub preference: &'static str,
-    /// `default_on`, `explicit_enabled` or `explicit_disabled`.
-    pub preference_source: &'static str,
-    /// Whether this installation sends now.
-    pub sending: bool,
-    /// Why it does not: `preference`, `environment`, `ci` or `policy`.
-    pub blocked_by: Option<&'static str>,
-    /// The last acknowledged send (day bucket), `null` for never.
-    pub last_sent: Option<String>,
-    /// What is collected and what never is.
-    pub disclosure: Vec<String>,
-}
-
-/// The `telemetry.status` body, with the same verdict and reason order as
-/// `lean-ctx telemetry status` (the config's own eligibility authority).
-pub(crate) fn telemetry_doc(
-    telemetry: &lean_ctx::core::config::TelemetryConfig,
-    do_not_track: Option<&str>,
-    env_override: Option<&str>,
-    in_ci: bool,
-    last_sent: Option<String>,
-) -> TelemetryDoc {
-    use lean_ctx::core::config::{TelemetryConfig, TelemetryPreference};
-    let blocked_by = if telemetry.send_eligible(do_not_track, env_override) {
-        in_ci.then_some("ci")
-    } else if telemetry.explicitly_disabled() {
-        Some("preference")
-    } else if TelemetryConfig::environment_disables(do_not_track, env_override) {
-        Some("environment")
-    } else {
-        Some("policy")
-    };
-    TelemetryDoc {
-        preference: if telemetry.explicitly_disabled() {
-            "disabled"
-        } else {
-            "enabled"
-        },
-        preference_source: match telemetry.preference {
-            TelemetryPreference::DefaultOn => "default_on",
-            TelemetryPreference::ExplicitlyEnabled => "explicit_enabled",
-            TelemetryPreference::ExplicitlyDisabled => "explicit_disabled",
-        },
-        sending: blocked_by.is_none(),
-        blocked_by,
-        last_sent,
-        disclosure: lean_ctx::core::telemetry_consent::disclosure_lines(),
-    }
-}
-
-fn build_telemetry() -> Result<TelemetryDoc, Failure> {
-    // Global-only and fail-closed, like every path that sends.
-    let cfg = lean_ctx::core::config::Config::try_load_global()
-        .map_err(|error| Failure::new(Code::Unavailable, format!("config unreadable: {error}")))?;
-    let last_sent = lean_ctx::core::telemetry_aggregate::last_sent_bucket()
-        .or_else(|| cfg.telemetry.last_heartbeat.clone());
-    Ok(telemetry_doc(
-        &cfg.telemetry,
-        lean_ctx::core::host_env::var("DO_NOT_TRACK").as_deref(),
-        lean_ctx::core::host_env::var("LEAN_CTX_TELEMETRY").as_deref(),
-        lean_ctx::core::telemetry_consent::running_in_ci(),
-        last_sent,
-    ))
-}
-
 // ------------------------------------------------------------------ dispatch
 
 /// The document of `kind` for `args` (same bytes on the CLI and the
@@ -797,9 +717,6 @@ pub(crate) fn answer(kind: &str, args: &[String], via: Via) -> Answer {
         "security.status" => {
             super::answer_released("ctx_agent", NO_PROJECT, kind, via, || Ok(build_security()))
         }
-        "telemetry.status" => {
-            super::answer_released("ctx_agent", NO_PROJECT, kind, via, build_telemetry)
-        }
         other => Answer::failure(&Failure::invalid(format!("unknown kind {other}"))),
     }
 }
@@ -825,7 +742,6 @@ fn kind_of(command: &str, rest: &[String]) -> Option<&'static str> {
         ("session", "value") => "session.value",
         ("update", "status") => "update.status",
         ("security", "status") => "security.status",
-        ("telemetry", "status") => "telemetry.status",
         _ => return None,
     })
 }
@@ -937,14 +853,6 @@ mod tests {
                 "status",
                 false,
             ),
-            (
-                "telemetry.status",
-                "GET",
-                "/v1/local/telemetry/status",
-                "telemetry",
-                "status",
-                false,
-            ),
         ] {
             let route = routes::all()
                 .find(|r| r.path == path)
@@ -1047,12 +955,7 @@ mod tests {
             kind_of("overlays", &words(&["remove", "--path", "/p/a", "--json"])),
             Some("overlays.removed")
         );
-        assert_eq!(
-            kind_of("telemetry", &words(&["status", "--json"])),
-            Some("telemetry.status")
-        );
         assert_eq!(kind_of("session", &words(&["stats", "--json"])), None);
-        assert_eq!(kind_of("telemetry", &words(&["on"])), None);
         assert!(
             !try_run("update", &words(&["status"])),
             "text stays the command's"
@@ -1370,49 +1273,5 @@ mod tests {
             super::super::document("security.status", &build_security()),
             "deterministic"
         );
-    }
-
-    #[test]
-    fn telemetry_status_follows_the_eligibility_authority() {
-        use lean_ctx::core::config::{TelemetryConfig, TelemetryPreference};
-        let on = TelemetryConfig::default();
-        let doc = telemetry_doc(&on, None, None, false, Some("2026-11-14".into()));
-        assert_eq!(
-            (
-                doc.preference,
-                doc.preference_source,
-                doc.sending,
-                doc.blocked_by
-            ),
-            ("enabled", "default_on", true, None)
-        );
-        assert_eq!(
-            telemetry_doc(&on, Some("1"), None, false, None).blocked_by,
-            Some("environment")
-        );
-        assert_eq!(
-            telemetry_doc(&on, None, None, true, None).blocked_by,
-            Some("ci")
-        );
-        let off = TelemetryConfig {
-            enabled: false,
-            preference: TelemetryPreference::ExplicitlyDisabled,
-            last_heartbeat: None,
-        };
-        let doc = telemetry_doc(&off, None, None, false, None);
-        assert_eq!(
-            (doc.preference, doc.preference_source, doc.blocked_by),
-            ("disabled", "explicit_disabled", Some("preference"))
-        );
-        assert!(!doc.disclosure.is_empty());
-        let v = serde_json::to_value(&doc).unwrap();
-        assert!(v.get("install_id").is_none() && v.get("installation_id").is_none());
-        if let Ok(a) = build_telemetry() {
-            let b = build_telemetry().unwrap();
-            assert_eq!(
-                super::super::document("telemetry.status", &a),
-                super::super::document("telemetry.status", &b)
-            );
-        }
     }
 }

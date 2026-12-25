@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Completion spec: Packs, policy, team, provider, Cloud and telemetry commands.
+//! Completion spec: Packs, policy, team, provider, and Cloud commands.
 
 use super::spec::{CommandNode, FlagSpec, pack_flag, pack_leaf};
 
@@ -230,71 +230,6 @@ pub(super) const CLOUD: CommandNode = CommandNode {
     positional: None,
     // Completed only once the release switch is on (3.12.1).
     hidden: !lean_ctx_cloud::CLOUD_AVAILABLE,
-};
-
-pub(super) const TELEMETRY: CommandNode = CommandNode {
-    name: "telemetry",
-    aliases: &[],
-    description: "Manage pseudonymous usage telemetry",
-    subcommands: &[
-        CommandNode {
-            name: "status",
-            aliases: &[],
-            description: "Show current telemetry status",
-            subcommands: &[],
-            flags: &[],
-            positional: None,
-            hidden: false,
-        },
-        CommandNode {
-            name: "on",
-            aliases: &[],
-            description: "Enable telemetry",
-            subcommands: &[],
-            flags: &[],
-            positional: None,
-            hidden: false,
-        },
-        CommandNode {
-            name: "off",
-            aliases: &[],
-            description: "Disable telemetry",
-            subcommands: &[],
-            flags: &[],
-            positional: None,
-            hidden: false,
-        },
-        CommandNode {
-            name: "show",
-            aliases: &[],
-            description: "Show current heartbeat payload",
-            subcommands: &[],
-            flags: &[],
-            positional: None,
-            hidden: false,
-        },
-        CommandNode {
-            name: "reset-id",
-            aliases: &[],
-            description: "Regenerate installation ID",
-            subcommands: &[],
-            flags: &[],
-            positional: None,
-            hidden: false,
-        },
-        CommandNode {
-            name: "history",
-            aliases: &["log"],
-            description: "Show log of sent heartbeats",
-            subcommands: &[],
-            flags: &[],
-            positional: None,
-            hidden: false,
-        },
-    ],
-    flags: &[],
-    positional: None,
-    hidden: false,
 };
 
 pub(super) const MODELS: CommandNode = CommandNode {

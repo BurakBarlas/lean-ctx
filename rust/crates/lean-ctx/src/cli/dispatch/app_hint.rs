@@ -104,9 +104,6 @@ pub(super) fn take_hint(
     minor: &str,
 ) -> Option<&'static str> {
     let app_detected = app_presence::detect_in(data_dir).is_some();
-    if app_detected {
-        lean_ctx::core::telemetry_features::record_app_detected();
-    }
     let last_shown = read_last_shown(data_dir);
     let state = HintState {
         surroundings,
@@ -118,7 +115,6 @@ pub(super) fn take_hint(
     if !due(args, state) || !record_shown(data_dir, minor) {
         return None;
     }
-    lean_ctx::core::telemetry_features::record_app_hint_shown();
     Some(APP_HINT)
 }
 
@@ -254,19 +250,6 @@ mod tests {
         );
         assert_eq!(take_hint(&[], quiet.path(), PERSON, true, "3.12"), None);
         assert_eq!(read_last_shown(quiet.path()), None);
-    }
-
-    #[test]
-    fn the_funnel_codes_are_valid_wire_codes() {
-        use lean_ctx::core::telemetry_features::{APP_CODE_DETECTED, APP_CODE_HINT_SHOWN};
-        assert_eq!(APP_CODE_DETECTED, "app.code.detected");
-        assert_eq!(APP_CODE_HINT_SHOWN, "app.code_hint.shown");
-        for code in [APP_CODE_DETECTED, APP_CODE_HINT_SHOWN] {
-            assert!(
-                lean_ctx::core::telemetry_v2::valid_feature_code(code),
-                "{code}"
-            );
-        }
     }
 
     #[test]

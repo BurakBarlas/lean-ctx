@@ -81,9 +81,7 @@ pub fn record_from(
 
 /// What leaves this machine for the workspace under `config`, one line
 /// each: exactly what the engine sends, nothing it does not. Empty when
-/// nothing does. Engine metrics are asked separately once released
-/// (`engine_metrics_notice`); usage totals and context receipts are not
-/// sent by this version.
+/// nothing does. This fork sends no usage data, so none is listed.
 pub fn shared_items(config: &CloudConfig) -> Vec<&'static str> {
     if config.enabled == Some(false) {
         return Vec::new();
@@ -103,7 +101,6 @@ pub fn shared_items(config: &CloudConfig) -> Vec<&'static str> {
                 "for your team only: what each agent is working on, from the status it sets itself, with paths and secrets removed (turn off with cloud.presence_names = false)",
             );
         }
-        items.push("hourly collaboration friction counts, such as merge conflicts (numbers only)");
     }
     items.push(
         "task traffic your agents start: tasks they propose, and claims, one-line updates and results of tasks they work on under your worker opt-in",
@@ -258,19 +255,14 @@ mod tests {
     #[test]
     fn the_summary_names_each_channel_that_is_on_and_a_no_turns_all_off() {
         let mut config = CloudConfig::default();
-        // Exactly what is sent: knowledge, bus with friction
-        // counts, task traffic; never usage totals or receipts, which this
-        // version does not send.
+        // Exactly what is sent: knowledge, bus, task traffic; never usage
+        // data (totals, receipts, friction counts), which this fork does not
+        // send.
         let items = shared_items(&config).join("\n");
-        for sent in [
-            "knowledge",
-            "bus messages",
-            "friction counts",
-            "task traffic",
-        ] {
+        for sent in ["knowledge", "bus messages", "task traffic"] {
             assert!(items.contains(sent), "{sent}: {items}");
         }
-        for not_sent in ["usage totals", "receipts"] {
+        for not_sent in ["usage totals", "receipts", "friction counts"] {
             assert!(!items.contains(not_sent), "{not_sent}: {items}");
         }
         assert!(

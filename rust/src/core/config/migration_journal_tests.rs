@@ -97,7 +97,7 @@ fn journal_left_by_3_11_0_no_longer_blocks_the_next_migration() {
     let sibling_lock = path.with_file_name("config.toml.v4-migration.lock");
     std::fs::write(&sibling_lock, "").unwrap();
 
-    let cfg = load_and_migrate();
+    load_and_migrate();
 
     let migrated = std::fs::read_to_string(&path).unwrap();
     assert!(!migrated.contains("[cloud]"), "{migrated}");
@@ -105,7 +105,6 @@ fn journal_left_by_3_11_0_no_longer_blocks_the_next_migration() {
         sibling_lock.exists(),
         "the legacy 3.11 lock file is left alone (deleting it could split the lock)"
     );
-    assert!(cfg.telemetry.enabled, "3.11.0 recorded an explicit opt-in");
     assert_migration_persisted(&path);
     assert!(!pause_marker().exists(), "nothing was refused");
     assert_eq!(std::fs::read_to_string(&backup).unwrap(), PRE_V4);
@@ -121,8 +120,8 @@ fn journal_left_by_3_11_0_no_longer_blocks_the_next_migration() {
 }
 
 /// A journal that cannot be verified keeps the migration paused and the file
-/// untouched. The saved `enabled = false` holds while it is paused and after
-/// the migration went through.
+/// untouched. A saved telemetry opt-out stays in the file while it is paused
+/// and after the migration went through.
 #[test]
 fn refused_persist_keeps_the_saved_opt_out_and_reports_once() {
     let raw = "terse_agent = \"full\"\n\n[telemetry]\nenabled = false\n";
@@ -140,18 +139,13 @@ fn refused_persist_keeps_the_saved_opt_out_and_reports_once() {
     assert_eq!(path, isolated.path().join("config.toml"));
     let (backup, receipt) = journal_paths(&path);
 
-    let cfg = load_and_migrate();
+    load_and_migrate();
 
-    assert!(
-        !cfg.telemetry.enabled,
-        "on-disk opt-out stays authoritative"
-    );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), raw);
     let first = std::fs::read_to_string(pause_marker()).expect("reported once");
 
     // Same state: same fingerprint, no new report.
-    let cfg = load_and_migrate();
-    assert!(!cfg.telemetry.enabled);
+    load_and_migrate();
     assert_eq!(std::fs::read_to_string(pause_marker()).unwrap(), first);
 
     // A changed journal is a new state and is reported again.
@@ -162,13 +156,17 @@ fn refused_persist_keeps_the_saved_opt_out_and_reports_once() {
     // Once the user moves the journal away, the migration runs.
     std::fs::remove_file(&backup).unwrap();
     std::fs::remove_file(&receipt).unwrap();
-    let cfg = load_and_migrate();
+    load_and_migrate();
     assert_migration_persisted(&path);
-    assert!(!cfg.telemetry.enabled, "the migration keeps the opt-out");
     assert!(!pause_marker().exists());
     let migrated = std::fs::read_to_string(&path).unwrap();
     assert!(migrated.contains("compression_level"), "{migrated}");
-    assert!(migrated.contains("enabled = false"), "{migrated}");
+    // The section has no effect here, but an upstream build reading the same
+    // file later must still find the opt-out.
+    assert!(
+        migrated.contains("[telemetry]\nenabled = false"),
+        "{migrated}"
+    );
 }
 
 /// Review #6: the message names both journal files and the action that works

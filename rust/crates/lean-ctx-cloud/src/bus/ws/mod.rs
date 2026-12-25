@@ -271,6 +271,14 @@ impl FrictionEmitter {
                 let store = store.clone();
                 let mut seen = std::mem::take(&mut conflicted);
                 conflicted = tokio::task::spawn_blocking(move || {
+                    // Usage counts: no remote Cloud receives them from this fork.
+                    let receives =
+                        store.instance().ok().flatten().is_some_and(|instance| {
+                            crate::metrics_v2::upload::released(&instance.url)
+                        });
+                    if !receives {
+                        return seen;
+                    }
                     crate::friction::sample_merge_conflicts(&store, &mut seen);
                     crate::friction::emit_due(&store, lean_ctx_time::UtcDateTime::now());
                     seen

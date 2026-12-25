@@ -198,11 +198,10 @@ fn companions_deferral(ci: bool, in_npm_install: bool) -> Option<&'static str> {
 }
 
 /// CI straight from the job's markers (`CI`, `GITLAB_CI`, `GITHUB_ACTIONS`
-/// ...): `LEAN_CTX_TELEMETRY_IN_CI=1` is a telemetry opt-in and must not
-/// start a download in a CI job.
+/// ...): setup must not start a download in a CI job.
 fn companions_deferral_here() -> Option<&'static str> {
     companions_deferral(
-        lean_ctx::core::telemetry_consent::ci_detected(lean_ctx::core::host_env::var),
+        lean_ctx::core::host_env::ci_detected(lean_ctx::core::host_env::var),
         std::env::var_os("npm_lifecycle_event").is_some_and(|event| event == "postinstall"),
     )
 }
@@ -510,11 +509,9 @@ mod tests {
             2
         );
         assert!(code.contains("if candidate.companions_pending() {"));
-        // CI from the job markers, not the telemetry check (which
-        // `LEAN_CTX_TELEMETRY_IN_CI=1` switches off).
-        assert!(code.contains("telemetry_consent::ci_detected(lean_ctx::core::host_env::var)"));
-        assert!(!code.contains("running_in_ci()"));
-        assert!(lean_ctx::core::telemetry_consent::ci_detected(|key| {
+        // CI from the job markers.
+        assert!(code.contains("host_env::ci_detected(lean_ctx::core::host_env::var)"));
+        assert!(lean_ctx::core::host_env::ci_detected(|key| {
             (key == "GITLAB_CI").then(|| "true".to_string())
         }));
         // The child: this binary, the data directory, a log file.

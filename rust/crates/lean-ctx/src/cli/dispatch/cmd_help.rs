@@ -85,7 +85,6 @@ const SELF_HELP: &[&[&str]] = &[
     &["gotchas", "bugs"],
     &["uninstall"],
     &["cheat", "cheatsheet", "cheat-sheet"],
-    &["telemetry"],
     &["cloud"],
     &["models"],
     // `run "<task>"` starts an agent; `--help` must never start one.

@@ -575,13 +575,6 @@ AI session summaries: periodic, semantically-recallable session digests
 - `every_n_turns` (u32, default `25`) — Tool calls between automatic session summaries (gated by the auto-checkpoint cadence).
 - `max_kept` (u32, default `100`) — Maximum session summaries kept per project (oldest pruned first).
 
-## `[telemetry]`
-
-Privacy-safe default-on telemetry with explicit opt-out
-
-- `enabled` (bool, default `true`) — Enable pseudonymous product telemetry (cumulative daily aggregates — no code, paths or PII)
-- `preference` (enum: default_on | explicitly_enabled | explicitly_disabled, default `default_on`) — Whether telemetry is using the v4 default or an explicit user choice
-
 ## `[updates]`
 
 Automatic update configuration

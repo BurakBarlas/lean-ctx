@@ -669,7 +669,7 @@ fn the_hello_names_metrics_sharing_only_for_a_cloud_with_the_capability() {
     assert_eq!(sent(&store, &off), base.to_string());
     let instance: crate::state::InstanceRecord = serde_json::from_value(json!({
         "instance_id": "inst_1", "org_id": "org_acme", "org_name": "Platform",
-        "label": "laptop", "url": "https://cloud.example", "org_salt_id": "salt",
+        "label": "laptop", "url": "http://127.0.0.1:4100", "org_salt_id": "salt",
         "enrolled_at": "2026-11-16T12:00:00Z"
     }))
     .unwrap();
@@ -678,7 +678,7 @@ fn the_hello_names_metrics_sharing_only_for_a_cloud_with_the_capability() {
         .unwrap();
     assert_eq!(sent(&store, &on), base.to_string(), "never asked");
     // An older Cloud, or another server's answer: byte-identical hello.
-    crate::session_ref::record(&store, "https://cloud.example", vec!["session_ref".into()])
+    crate::session_ref::record(&store, "http://127.0.0.1:4100", vec!["session_ref".into()])
         .unwrap();
     assert_eq!(sent(&store, &on), base.to_string(), "an older Cloud");
     assert_eq!(sent(&store, &off), base.to_string(), "an older Cloud");
@@ -692,7 +692,7 @@ fn the_hello_names_metrics_sharing_only_for_a_cloud_with_the_capability() {
     // The enrolled Cloud announced it: the member follows the config.
     crate::session_ref::record(
         &store,
-        "https://cloud.example",
+        "http://127.0.0.1:4100",
         vec![FEATURE_METRICS_SHARING.into()],
     )
     .unwrap();

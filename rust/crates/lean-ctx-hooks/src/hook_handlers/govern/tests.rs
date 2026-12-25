@@ -191,28 +191,6 @@ fn r1_bash_passes_changed_output_duplicates_and_shadow() {
 }
 
 #[test]
-fn hook_calls_count_host_tools_but_not_leanctx_mcp_tools() {
-    let s = unique_session("hookcount");
-    let host = decide(&bash(&s, "t1", "git status", "clean\n"), &ALL_ON);
-    assert_eq!(host.hook_session.as_deref(), Some(s.as_str()));
-    let ctx_read = serde_json::json!({
-        "session_id": s,
-        "tool_use_id": "t2",
-        "hook_event_name": "PostToolUse",
-        "tool_name": "mcp__lean-ctx__ctx_read",
-        "cwd": "/repo",
-        "tool_input": { "path": "src/lib.rs" },
-        "tool_response": "fn main() {}",
-    })
-    .to_string();
-    assert_eq!(
-        decide(&ctx_read, &ALL_ON).hook_session,
-        None,
-        "the MCP server already counts its own ctx_read; the hook must not count it again"
-    );
-}
-
-#[test]
 fn r1_bash_stub_is_deterministic() {
     let render = |tag: &str| {
         let s = unique_session(tag);

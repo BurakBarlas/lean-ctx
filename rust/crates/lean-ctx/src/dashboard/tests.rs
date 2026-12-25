@@ -1022,7 +1022,7 @@ async fn a_named_project_is_honoured_or_refused_never_ignored() {
     assert!(!body.contains("beta-marker"), "{body}");
 
     // Device-wide data answers the same for every project.
-    let (head, _) = send("GET", "/api/telemetry", alpha.clone(), "").await;
+    let (head, _) = send("GET", "/api/profile", alpha.clone(), "").await;
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
 
     // A route that cannot answer for the project refuses it.
@@ -1424,7 +1424,7 @@ fn files_under(
 }
 
 /// A GET only reads: the context-control list saves neither the ledger nor
-/// the overlay store, the telemetry status creates no installation ID, and
+/// the overlay store, and
 /// the graph enrichment, which writes, answers only a POST.
 #[test]
 fn get_routes_write_nothing() {
@@ -1448,11 +1448,6 @@ fn get_routes_write_nothing() {
     let control: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert!(control["result"].is_string() && control["overlays"].is_array());
 
-    let (status, _, body) = get("/api/telemetry");
-    assert_eq!(status, "200 OK", "{body}");
-    let telemetry: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert!(telemetry["installation_id"].is_null(), "{body}");
-
     let (status, _, body) = get("/api/graph/enrich");
     assert_eq!(status, "405 Method Not Allowed");
     assert!(body.contains("POST"), "{body}");
@@ -1465,7 +1460,6 @@ fn get_routes_write_nothing() {
         .collect();
     assert!(changed.is_empty(), "a GET wrote {changed:?}");
     assert_eq!(after.len(), before.len(), "a GET removed files");
-    assert!(lean_ctx::core::installation_id::existing().is_none());
 }
 
 /// I08 (dashboard half): with the canary planted in one project and tool

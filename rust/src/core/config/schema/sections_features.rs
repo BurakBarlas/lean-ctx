@@ -714,31 +714,6 @@ pub(super) fn build(sections: &mut BTreeMap<String, SectionSchema>) {
         },
     );
 
-    let mut telemetry = BTreeMap::new();
-    telemetry.insert(
-        "enabled".into(),
-        key(
-            "bool",
-            serde_json::json!(cfg.telemetry.enabled),
-            "Enable pseudonymous product telemetry (cumulative daily aggregates — no code, paths or PII)",
-        ),
-    );
-    telemetry.insert(
-        "preference".into(),
-        key_enum(
-            &["default_on", "explicitly_enabled", "explicitly_disabled"],
-            "default_on",
-            "Whether telemetry is using the v4 default or an explicit user choice",
-        ),
-    );
-    sections.insert(
-        "telemetry".into(),
-        SectionSchema {
-            description: "Privacy-safe default-on telemetry with explicit opt-out".into(),
-            keys: telemetry,
-        },
-    );
-
     let vd = &cfg.value_display;
     let mut value_display = BTreeMap::new();
     value_display.insert(

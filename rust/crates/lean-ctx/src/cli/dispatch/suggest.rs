@@ -137,7 +137,6 @@ pub(crate) const KNOWN_COMMANDS: &[&str] = &[
     "learn",
     "cloud",
     "run",
-    "telemetry",
     "wrap",
     "unwrap",
     "help",

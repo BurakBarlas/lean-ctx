@@ -11,14 +11,11 @@ pub(in crate::server) enum McpPrimitive {
 }
 
 impl McpPrimitive {
-    /// A tool failure as telemetry sees it (class and scrubbed template),
-    /// derived locally from its message; `None` when the tool succeeded.
-    pub(in crate::server) fn failure(&self) -> Option<lean_ctx::core::telemetry_failure::Failure> {
+    /// Whether the tool itself succeeded, for the local call metrics.
+    pub(in crate::server) fn succeeded(&self) -> bool {
         match self {
-            Self::Raw(raw) => raw.tool_error.then(|| {
-                lean_ctx::core::telemetry_failure::Failure::from_message(&raw.result_text)
-            }),
-            Self::Terminal(result, reason) => result_failure(result, reason),
+            Self::Raw(raw) => !raw.tool_error,
+            Self::Terminal(result, _) => result.is_error != Some(true),
         }
     }
 }
@@ -185,7 +182,6 @@ pub(in crate::server) async fn dispatch_primitive(
             // respawn the server. Return a soft tool error so the agent
             // sees the validation message and can fix parameter names.
             if e.code == rmcp::model::ErrorCode::INVALID_PARAMS {
-                record_error_category(mcp_error_category(&e));
                 if lean_ctx::core::policy::runtime::is_active() {
                     tracing::debug!("converting protected INVALID_PARAMS to soft tool error");
                 } else {
@@ -198,7 +194,6 @@ pub(in crate::server) async fn dispatch_primitive(
                 return Ok(McpPrimitive::Terminal(result, "invalid params"));
             }
 
-            record_error_category(mcp_error_category(&e));
             return Err(e);
         }
     };
@@ -247,11 +242,6 @@ pub(in crate::server) async fn reversible_post_process(
         content_blocks,
         tool_start,
     } = raw;
-    // Classified from the tool's own message, before any decoration, so the
-    // category agrees with the failure class `McpPrimitive::failure` reports.
-    let tool_error_category = tool_error.then(|| {
-        tool_execution_error_category(lean_ctx::core::telemetry_failure::classify(&result_text))
-    });
     let mut shell_outcome = shell_outcome;
     // Admission and dispatch retain the outer wrapper's gates. Delivery belongs
     // to the resolved leaf tool, including raw flags and source-bound recovery.
@@ -1259,8 +1249,7 @@ pub(in crate::server) async fn reversible_post_process(
     // original/saved/mode and the measured handler duration. The previous
     // zero-filled append here overwrote every row with `orig=0 saved=0 mode=-`.
 
-    // The cloud/telemetry flush is scheduled at the top of `call_tool_guarded`
-    // (see `background_tick`): this function is skipped for guard-denied and
+    // `background_tick` advances at the top of `call_tool_guarded`: this function is skipped for guard-denied and
     // response-cached calls, so counting here would miss them. Archive cleanup
     // stays on the dispatch path, where it only has work when a call actually
     // produced output.
@@ -1313,11 +1302,9 @@ pub(in crate::server) async fn reversible_post_process(
     };
     let compressed_input_tokens = lean_ctx::core::tokens::count_tokens(&result_text) as u64;
     crate::tools::ctx_provider::ensure_snapshot_output(name, args, &result_text)?;
-    record_shell_error_category(shell_outcome.as_ref(), &result_text);
     let mut result = finalize_call_result(&result_text, shell_outcome);
-    if let Some(category) = tool_error_category {
+    if tool_error {
         result.is_error = Some(true);
-        record_error_category(category);
     }
     // Delivered-content lineage (G03/G04): this is the release point — the
     // text blocks of `result` are the bytes the client receives (a later
@@ -1384,17 +1371,6 @@ pub(in crate::server) async fn reversible_post_process(
 #[path = "pipeline_records.rs"]
 mod records;
 pub(in crate::server) use records::{record_checkpoint, record_context_ir, record_ledger};
-
-#[path = "pipeline_telemetry.rs"]
-mod telemetry;
-
-#[cfg(test)]
-use telemetry::shell_error_category;
-pub(in crate::server) use telemetry::{error_failure, result_failure};
-use telemetry::{
-    mcp_error_category, record_error_category, record_shell_error_category,
-    tool_execution_error_category,
-};
 
 #[path = "pipeline_shell_effects.rs"]
 mod shell_effects;

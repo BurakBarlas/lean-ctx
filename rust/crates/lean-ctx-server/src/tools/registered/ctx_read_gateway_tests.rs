@@ -112,31 +112,6 @@ async fn every_read_mode_delivers_admitted_content_only() {
     }
 }
 
-/// Scenario 60: telemetry is optional. With its store broken, a governed read
-/// is still delivered, and still admitted.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn broken_telemetry_never_blocks_or_unmasks_a_read() {
-    let fixture = Fixture::new();
-    let state = lean_ctx::core::paths::state_dir().expect("isolated state dir");
-    for store in ["telemetry_v2_aggregate.json", "telemetry_v2_one_shots.json"] {
-        std::fs::create_dir_all(state.join(store)).expect("block telemetry");
-    }
-    assert!(
-        lean_ctx::core::telemetry_aggregate::record_error_category(
-            lean_ctx::core::telemetry_v2::ErrorCategory::Internal
-        )
-        .is_err(),
-        "telemetry must actually be broken for this test"
-    );
-    let path = fixture.file("checkout.rs", &source());
-    let ctx = fixture.context(&path);
-    let out = fixture
-        .read(&ctx, &path, &json!({ "mode": "full" }))
-        .expect("the read is delivered despite telemetry failing");
-    assert!(out.contains("fn checkout"), "{out}");
-    assert!(!out.contains(VALID_CARD) && !out.contains(AWS_KEY), "{out}");
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn raw_and_fresh_escape_hatches_do_not_bypass_admission() {
     let fixture = Fixture::new();

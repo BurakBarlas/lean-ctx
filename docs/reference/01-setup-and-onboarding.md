@@ -91,7 +91,7 @@ connect it." `onboard` is that path — time-to-value in seconds.
 ## 2. `lean-ctx setup` — the guided wizard (full control)
 
 **What it does:** An interactive, 12-step wizard. Use it when you want to decide
-about the proxy, telemetry, auto-updates, compression level, and tool profile.
+about the proxy, compression level, and tool profile.
 
 ```bash
 lean-ctx setup
@@ -127,8 +127,8 @@ default" behavior: lean-ctx will not touch your rules files unless you say so.
 | 6 | IDE Config Access (optional) | Asks y/N whether tools may read the supported editors' config dirs outside the project jail | `config.toml` `allow_ide_config_dirs` |
 | 7 | Skill Files | Installs `SKILL.md` **only if opted in** | `*/skills/lean-ctx/` |
 | 8 | Environment Check | Ensures data dir, migrates split dirs, runs compact doctor | `~/.lean-ctx/` |
-| 9 | Help Improve | No question: pseudonymous telemetry stays on by default; prints how to turn it off | `config.toml [telemetry]` |
-| 10 | Auto-Updates | Asks y/N; installs the 6-hourly update scheduler | LaunchAgent/systemd |
+| 9 | Telemetry | No question: this fork has none | nothing |
+| 10 | Auto-Updates | No question: not available in this fork (upstream releases contain telemetry) | nothing |
 | 11 | Tool Profile | Choose minimal/standard/power MCP tool set | `config.toml [tools]` |
 | 12 | Advanced Tuning (optional) | Compression level + tool-result archive | `config.toml` |
 | 13 | Code Intelligence | Builds the property graph in the background (if in a project) | `~/.lean-ctx/` graph caches |
@@ -375,5 +375,5 @@ shipped are marked ✓.
 - ✓ "Premium Features" step renamed to "Advanced Tuning (optional)".
 - ✓ Skill-skip message no longer points to the wrong flag.
 - ◯ Open: the interactive wizard is still 14 steps — consider collapsing
-  optional opt-ins (proxy, telemetry, auto-update) behind a single
+  optional opt-ins (proxy) behind a single
   "Configure advanced options? [y/N]" gate so the common path is ~4 prompts.

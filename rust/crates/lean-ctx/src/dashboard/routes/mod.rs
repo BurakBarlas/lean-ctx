@@ -8,7 +8,6 @@ mod cloud_workspace;
 mod context;
 mod decisions;
 mod doctor;
-mod feedback;
 mod gateway_connect;
 mod gateway_receipts;
 mod gateway_stages;
@@ -30,7 +29,6 @@ mod snapshots;
 mod solution;
 mod stats;
 mod system;
-mod telemetry;
 mod tools;
 #[cfg(feature = "enterprise")]
 mod usage_breakdown;
@@ -87,7 +85,6 @@ pub fn route_response(
         .or_else(|| settings::handle(path, query_str, method, body))
         .or_else(|| kernel::handle(path, query_str, method, body))
         .or_else(|| doctor::handle(path, query_str, method, body))
-        .or_else(|| feedback::handle(path, query_str, method, body))
         .or_else(|| health::handle(path, query_str, method, body))
         .or_else(|| scope::handle(path, query_str, method, body))
         .or_else(|| provenance::handle(path, query_str, method, body))
@@ -100,7 +97,6 @@ pub fn route_response(
     let response = response.or_else(|| usage_breakdown::handle(path, query_str, method, body));
     let result = response
         .or_else(|| solution::handle(path, query_str, method, body))
-        .or_else(|| telemetry::handle(path, query_str, method, body))
         .or_else(|| system::handle(path, query_str, method, body))
         .unwrap_or_else(|| ("404 Not Found", "text/plain", "Not Found".to_string()));
 

@@ -111,7 +111,6 @@ mod summary_cmd;
 mod tasks_cmd;
 mod tasks_vault;
 mod tee_cmd;
-mod telemetry_cmd;
 mod theme_cmd;
 mod tools_health_cmd;
 mod triage_cmd;

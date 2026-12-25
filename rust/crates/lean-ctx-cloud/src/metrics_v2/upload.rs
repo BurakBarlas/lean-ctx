@@ -4,11 +4,10 @@
 //! status`, `cloud metrics preview`, `cloud metrics delete`) and the
 //! person's confirmation (`cloud metrics confirm`).
 //!
-//! **Release switch (owner sequencing).** Until the lead's go after the
-//! privacy block K1–K6, nothing is collected or sent to a real Cloud:
-//! [`released`] is false except for a loopback Cloud (the fake wire of the
-//! tests) with `LEAN_CTX_CLOUD_ENGINE_METRICS=fake-wire`. The preview and the
-//! status work regardless; they never send.
+//! **No usage upload in this fork.** [`released`] is false for every Cloud but
+//! one on this machine's loopback address, so nothing is collected for, or sent
+//! to, a remote Cloud whatever the workspace or `[cloud] metrics_upload` say.
+//! The preview, the status and the deletion work regardless.
 
 use std::path::Path;
 
@@ -31,11 +30,6 @@ use lean_ctx_protocol::cloud::metrics_v2::{
     SHARING_CONFIRM_ROUTE, SHARING_ROUTE, SharingStateV2, SharingValue, SignatureHex,
 };
 
-/// Whether instance metrics (and receipts v2) are released for real sends:
-/// owner go 03.11.2026 for 3.12.1. Sharing stays consent-gated.
-const RELEASED: bool = true;
-/// Test switch: only a loopback Cloud may receive before the release.
-pub const TEST_SWITCH_ENV: &str = "LEAN_CTX_CLOUD_ENGINE_METRICS";
 /// Days the first period may reach back (and never before `since`).
 const BACKFILL_DAYS: i64 = 30;
 /// Minimum seconds between two regular passes.
@@ -45,10 +39,11 @@ const BACKOFF_MAX: i64 = 3_600;
 /// Seconds until a 404 for the hours upload is tried again.
 const NOT_FOUND_BACKOFF: i64 = 6 * 3_600;
 
-/// Whether this engine may collect and send to the Cloud at `origin`.
+/// Whether this engine may collect and send usage data (instance metrics,
+/// receipts, task evidence, friction counts) to the Cloud at `origin`: only a
+/// loopback one, never a remote one.
 pub fn released(origin: &str) -> bool {
-    let switch = std::env::var(TEST_SWITCH_ENV);
-    RELEASED || (switch.as_deref() == Ok("fake-wire") && crate::is_loopback(origin))
+    crate::is_loopback(origin)
 }
 
 /// What a pass did.
@@ -709,7 +704,7 @@ pub(super) fn nothing_to_confirm(
 pub fn confirm(session: &Session) -> Result<SharingStateV2, CloudError> {
     if !released(&session.instance.url) {
         return Err(CloudError::Refused(
-            "instance metrics are not released yet; nothing is shared".into(),
+            "this fork uploads no usage metrics; nothing is shared".into(),
         ));
     }
     let answer =
@@ -768,7 +763,7 @@ impl MetricsV2Status {
             self.sharing.describe()
         );
         if !self.released {
-            line.push_str(" · not released yet, nothing is sent");
+            line.push_str(" · this fork uploads no usage metrics, nothing is sent");
         }
         // K4: what the counts include, beyond the obvious.
         line.push_str(" · counts only, incl. full re-fetches and unregulated program names");
@@ -995,11 +990,8 @@ pub fn delete_local(store: &CloudStore) {
 }
 
 /// `cloud metrics delete`, Cloud side (C0 2.1 `DELETE /v1/metrics/hours`):
-/// every bucket this engine stored. Only once released.
+/// every bucket this instance stored, also one an upstream build uploaded.
 pub fn delete_remote(session: &Session) -> Result<bool, CloudError> {
-    if !released(&session.instance.url) {
-        return Ok(false);
-    }
     session.with_client(|client| client.delete(HOURS_ROUTE))?;
     Ok(true)
 }

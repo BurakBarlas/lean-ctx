@@ -284,7 +284,7 @@ pub(crate) fn blocked_by(
 }
 
 /// Receipts v2 follow the engine-metrics release switch (owner go).
-pub(crate) const NOT_RELEASED: &str = "receipts v2 wait for the instance telemetry release";
+pub(crate) const NOT_RELEASED: &str = "this fork uploads no receipts";
 
 fn released(origin: &str) -> bool {
     super::metrics_v2::upload::released(origin)

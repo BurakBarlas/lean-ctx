@@ -45,6 +45,9 @@ pub fn install_schedule(interval_hours: u64) -> Result<ScheduleInfo, String> {
     if !crate::daemon_autostart::controls_user_services() {
         return Err(crate::daemon_autostart::not_this_instance_message().to_string());
     }
+    if !super::updater::UPSTREAM_UPDATES {
+        return Err(super::updater::UPSTREAM_UPDATES_OFF.to_string());
+    }
     let binary = std::path::PathBuf::from(super::portable_binary::resolve_portable_binary());
 
     #[cfg(target_os = "macos")]

@@ -42,6 +42,11 @@ use platform::{
 mod sigstore;
 
 const GITHUB_API_RELEASES: &str = "https://api.github.com/repos/yvgude/lean-ctx/releases/latest";
+/// Whether LeanCTX may look for, or install, releases of `yvgude/lean-ctx`.
+/// Off in this fork: every upstream binary contains the telemetry this fork
+/// removed, so one update would silently bring it back.
+pub(crate) const UPSTREAM_UPDATES: bool = false;
+pub(crate) const UPSTREAM_UPDATES_OFF: &str = "This fork does not install upstream releases: they contain telemetry. Update it from source: git pull, then `cargo build --release` in rust/.";
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 const UPDATE_RECEIPT_SCHEMA: &str = "leanctx.update-receipt/v2";
 const LEGACY_UPDATE_RECEIPT_SCHEMA: &str = "leanctx.update-receipt/v1";

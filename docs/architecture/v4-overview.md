@@ -101,7 +101,7 @@ durable Ed25519 identity, accountable ownership, lifecycle, attestation/drift,
 RBAC/SSO/SCIM, signed policy/evidence, budgets, residency and deploy controls.
 Revoked or missing authority must fail closed.
 
-### Commerce and telemetry
+### Commerce
 
 Entitlements gate paid intelligence; cached plan labels or UI claims are not
 authority. The revenue acceptance chain is checkout → public signed webhook →
@@ -109,13 +109,7 @@ paid signed entitlement → real paid product effect → cancellation/downgrade.
 Trial conversion, Team seat billing and revenue-dashboard correctness are
 separate gates.
 
-Telemetry defaults and migration must be explicit, privacy-bounded and
-inspectable. Content, paths and secrets never enter telemetry. Explicit opt-out
-must survive upgrades; deletion needs a real remote or documented admin path.
-
-Plans and their rights live in the Cloud; the telemetry
-contract is in [`telemetry.md`](telemetry.md), with per-field definitions in
-[`../privacy/TELEMETRY-DATA-DICTIONARY.md`](../privacy/TELEMETRY-DATA-DICTIONARY.md).
+Plans and their rights live in the Cloud. This fork has no telemetry.
 
 ## Cross-cutting invariants
 

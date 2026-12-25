@@ -62,9 +62,5 @@ extra fields are ignored.
   instead of the install instructions.
 - **CLI.** While the marker is present, `lean-ctx doctor` does not show the
   hint about LeanCTX Code.
-- **Telemetry.** A `lean-ctx doctor` run that finds the marker counts the
-  content-free feature code `app.code.detected`; the shown hint counts
-  `app.code_hint.shown` (see `docs/privacy/TELEMETRY-DATA-DICTIONARY.md`).
-  The marker's content is never sent.
 
 Implementation: `rust/src/core/app_presence.rs`.

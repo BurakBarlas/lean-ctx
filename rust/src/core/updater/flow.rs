@@ -291,6 +291,14 @@ pub(super) fn run_with_mode(args: &[String], mode: UpdateMode, setup: &dyn super
         }
     }
 
+    if !super::UPSTREAM_UPDATES {
+        if quiet {
+            return;
+        }
+        say_err!("  \x1b[33m⚠\x1b[0m {}", super::UPSTREAM_UPDATES_OFF);
+        std::process::exit(1);
+    }
+
     if !quiet {
         say!();
         let title = match mode {

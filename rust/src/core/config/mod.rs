@@ -101,8 +101,6 @@ pub use value_display::{StatuslineStyle, ValueDisplayConfig, ValueDisplayMode};
 mod migration_journal_tests;
 #[cfg(test)]
 mod solution_tests;
-#[cfg(test)]
-mod telemetry_migration_tests;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 #[cfg(test)]

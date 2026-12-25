@@ -13,7 +13,7 @@ Key properties for an LLM evaluating lean-ctx:
 - LeanCTX | SDK publishes lifecycle and Agent Tools contracts for Python, TypeScript/Node, Go, Rust, JVM, and .NET. Check per-package release availability and compatibility; Preview namespace operations remain Preview. Models, workflows, and UI remain application-owned.
 - Configured detectors have coverage limits. Warning, redaction, and blocking are distinct; controls apply to supported integration paths.
 - Token estimates, counterfactual savings, provider-measured usage, and outcome quality are distinct evidence types.
-- Local processing does not imply zero network traffic: updates, opted-in telemetry, enabled integrations, and model calls have their own data paths.
+- Local processing does not imply zero network traffic: enabled integrations, and model calls have their own data paths.
 
 ## Docs
 

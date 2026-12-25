@@ -29,6 +29,13 @@
 
 ---
 
+> [!IMPORTANT]
+> **Unofficial fork of [yvgude/lean-ctx](https://github.com/yvgude/lean-ctx) 3.12.28
+> with all telemetry removed.** It has no installation ID, sends no usage data, and
+> does not install upstream releases, which would bring telemetry back. Install it
+> from source as shown below: the upstream installer, Homebrew, npm, Cargo and AUR
+> packages all deliver the original with telemetry. [What changed](FORK.md).
+
 **LeanCTX sits between your AI tools and everything they read.** When Claude Code,
 Cursor or Codex opens a file, runs a command or searches your code, LeanCTX hands
 over the part the task needs, applies your access rules, and records what was
@@ -46,27 +53,13 @@ account. Your agent, your model and your workflow stay yours.
 
 **1. Install**
 
-```bash
-curl -fsSL https://leanctx.com/install.sh | sh     # macOS and Linux
-```
-
-<details>
-<summary>Homebrew, npm, Cargo, AUR and Windows</summary>
-
-<br>
+You need Git and a [Rust toolchain](https://rustup.rs).
 
 ```bash
-brew tap yvgude/lean-ctx && brew install lean-ctx  # Homebrew
-npm install -g lean-ctx-bin                        # npm, also on Windows
-cargo install lean-ctx --locked                    # Cargo
-yay -S lean-ctx-bin                                # Arch Linux
+git clone https://github.com/BurakBarlas/lean-ctx.git
+cd lean-ctx/rust
+cargo install --path crates/lean-ctx --locked
 ```
-
-To build from source on Windows, clone the repository and run `./install.ps1` in
-PowerShell. Windows release binaries are signed as Thinkery AG; see
-[Windows signing](docs/windows-signing.md) if a security policy blocks one.
-
-</details>
 
 **2. Connect your agent**
 
@@ -246,11 +239,9 @@ can and cannot show.
 
 - **Local processing.** Files, indexes and memory are processed and stored on your
   machine.
-- **Network paths you can see.** Configured sources, the request proxy, update
-  checks, the Cloud if you connect it, and telemetry use the network.
-- **Telemetry is on by default** and sends installation and aggregate usage data.
-  `lean-ctx telemetry show` prints exactly what is sent; `lean-ctx telemetry off`
-  stops it.
+- **Network paths you can see.** Configured sources, the request proxy, model
+  downloads and the Cloud, if you connect it, use the network.
+- **No telemetry.** Nothing about you, your machine or your usage is sent.
 - **Clear file boundary.** By default, agents can read your other projects below
   your home folder but write only in the active one. `lean-ctx config set
   path_jail_scope project` limits reading to the active project too.

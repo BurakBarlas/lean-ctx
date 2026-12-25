@@ -166,10 +166,6 @@ pub fn spawn(server: crate::tools::LeanCtxServer) {
                     let _ = tokio::task::spawn_blocking(|| {
                         lean_ctx::core::tool_lifecycle::flush_all_at_exit();
                         crate::server::client_sessions::ended();
-                        lean_ctx::core::telemetry_features::record_mcp_session_end();
-                        lean_ctx::core::telemetry_send::send_telemetry(
-                            lean_ctx::core::telemetry_aggregate::SendTrigger::Exit,
-                        );
                     })
                     .await;
                     std::process::exit(0);

@@ -95,7 +95,6 @@ const PROJECT_READ_ROUTES: &[&str] = &[
 /// same whichever project the request names, so a valid project header is
 /// accepted and has no effect.
 ///
-/// - `/api/telemetry`: this installation's anonymous heartbeat status.
 /// - `/api/context-summary`, `/api/context-history` and the context
 ///   diagnostics below: the context ledger (`state_dir`), the context radar,
 ///   proxy introspection and the bounce tracker are kept per device and
@@ -109,7 +108,6 @@ const PROJECT_READ_ROUTES: &[&str] = &[
 /// - `/api/episodes`, `/api/procedures`: retired with the episode and
 ///   procedure memory; they answer the retirement notice only.
 const GLOBAL_READ_ROUTES: &[&str] = &[
-    "/api/telemetry",
     "/api/context-summary",
     "/api/context-history",
     "/api/context-capabilities",
@@ -148,10 +146,10 @@ const PROJECT_WRITE_ROUTES: &[&str] = &[
     "/api/graph/enrich",
 ];
 
-/// Writes to device-wide state (`config.toml`, the feedback outbox): a valid
+/// Writes to device-wide state (`config.toml`): a valid
 /// project header is accepted and has no effect. `/api/episodes/annotate` is
 /// retired with the episode memory and writes nothing.
-const GLOBAL_WRITE_ROUTES: &[&str] = &["/api/settings", "/api/feedback", "/api/episodes/annotate"];
+const GLOBAL_WRITE_ROUTES: &[&str] = &["/api/settings", "/api/episodes/annotate"];
 
 /// How a request that names a project (`X-LeanCTX-Project`) is answered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -365,7 +363,6 @@ mod tests {
             );
         }
         for route in [
-            "/api/telemetry",
             "/api/context-summary",
             "/api/context-history",
             "/api/gateway/detectors",

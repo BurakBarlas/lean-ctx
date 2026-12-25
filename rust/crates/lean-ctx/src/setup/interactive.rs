@@ -458,62 +458,13 @@ pub fn run_setup_with_agents(agents: Option<std::collections::BTreeSet<String>>)
     // marker can never re-collapse config/data/state/cache later (GL #623).
     lean_ctx::core::layout_pin::heal();
 
-    terminal_ui::print_step_header(9, 14, "Help Improve lean-ctx");
-    // No question: telemetry stays on by default and setup only says how to
-    // change it. An earlier explicit `telemetry off` is left untouched.
-    if lean_ctx::core::telemetry_consent::telemetry_would_send() {
-        for line in lean_ctx::core::telemetry_consent::hint_lines() {
-            println!("  \x1b[2m{line}\x1b[0m");
-        }
-    } else {
-        terminal_ui::print_status_skip(
-            "Telemetry is off — nothing is sent. Turn on: lean-ctx telemetry on",
-        );
-    }
-    lean_ctx::core::telemetry_consent::mark_notice_seen();
+    terminal_ui::print_step_header(9, 14, "Telemetry");
+    terminal_ui::print_status_skip("This fork has no telemetry: nothing is collected or sent.");
 
     terminal_ui::print_step_header(10, 14, "Auto-Updates");
-    println!("  Keep lean-ctx up to date automatically.");
-    println!("  \x1b[1mChecks GitHub every 6h, installs only when a new release exists.\x1b[0m");
-    println!(
-        "  \x1b[2mNo restarts mid-session. Change anytime: lean-ctx update --schedule off\x1b[0m"
+    terminal_ui::print_status_skip(
+        "Not available in this fork: upstream releases contain telemetry. Update from source.",
     );
-    println!();
-    print!("  Enable automatic updates? \x1b[1m[y/N]\x1b[0m ");
-    use std::io::Write;
-    std::io::stdout().flush().ok();
-
-    let mut auto_input = String::new();
-    let auto_update = if std::io::stdin().read_line(&mut auto_input).is_ok() {
-        let answer = auto_input.trim().to_lowercase();
-        answer == "y" || answer == "yes"
-    } else {
-        false
-    };
-
-    if auto_update {
-        let cfg = lean_ctx::core::config::Config::load();
-        let hours = cfg.updates.check_interval_hours;
-        match lean_ctx::core::update_scheduler::install_schedule(hours) {
-            Ok(info) => {
-                match lean_ctx::core::update_scheduler::set_auto_update(true, false, hours) {
-                    Ok(()) => terminal_ui::print_status_ok(&format!("Enabled — {info}")),
-                    Err(e) => terminal_ui::print_status_warn(&format!(
-                        "The update schedule was installed, but its setting could not be saved: {e}"
-                    )),
-                }
-            }
-            Err(e) => {
-                terminal_ui::print_status_warn(&format!("Scheduler setup failed: {e}"));
-                terminal_ui::print_status_skip("Enable later: lean-ctx update --schedule");
-            }
-        }
-    } else {
-        if let Err(e) = lean_ctx::core::update_scheduler::set_auto_update(false, false, 6) {
-            terminal_ui::print_status_warn(&format!("Could not save this choice: {e}"));
-        }
-        terminal_ui::print_status_skip("Skipped — enable later: lean-ctx update --schedule");
-    }
 
     terminal_ui::print_step_header(11, 14, "Tool Profile");
     configure_tool_profile();
@@ -673,14 +624,6 @@ pub fn run_setup_with_agents(agents: Option<std::collections::BTreeSet<String>>)
     println!();
     terminal_ui::print_logo_animated();
     terminal_ui::print_command_box();
-
-    if errors.is_empty() {
-        if let Err(error) =
-            lean_ctx::core::telemetry_aggregate::record_setup_completion(configured_integration_ids)
-        {
-            tracing::debug!("telemetry setup aggregate unavailable: {error}");
-        }
-    }
 
     crate::cli::show_first_run_wow();
 }

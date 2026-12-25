@@ -63,9 +63,7 @@ Removed commands and settings in 3.12:
 
 An existing `config.toml` that still sets a removed key keeps loading. The automatic
 config migration removes retired keys from a writable global config, and `lean-ctx doctor`
-names them instead of reporting them as unknown. The setting
-`cloud.contribute_enabled` keeps being migrated to `telemetry.enabled`, unless the config
-already turns telemetry off.
+names them instead of reporting them as unknown.
 
 ## Pro and Team
 
@@ -183,19 +181,3 @@ chain as invalid, and with it the features that rely on it (attestation drift, s
 security tallies). Your data is unaffected: the segments stay in place, and the trail
 verifies again once you are back on 3.12. Back up the data directory before you try a
 downgrade.
-
-## Telemetry in 3.12
-
-LeanCTX sends pseudonymous product telemetry: cumulative daily counts tagged with a random
-installation identifier, never code, paths or prompts. It is on by default, CI jobs do
-not send it by default, and you can turn it off at any time. 3.12 keeps the 3.11 settings and endpoint; the
-code moved out of the removed cloud client. 3.12.7 adds daily counts of agent sessions and
-tool calls handled by your AI client's hooks and of LeanCTX Code detection by
-`lean-ctx doctor`. Check or change it with:
-
-```shell
-lean-ctx telemetry status
-lean-ctx telemetry show     # what would be sent
-lean-ctx telemetry off      # or `enabled = false` under [telemetry] in config.toml,
-                            # DO_NOT_TRACK=1, or LEAN_CTX_TELEMETRY=off
-```

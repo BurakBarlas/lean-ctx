@@ -38,7 +38,7 @@ pub(crate) fn interactive() -> bool {
     use std::io::IsTerminal as _;
     std::io::stdout().is_terminal()
         && std::io::stderr().is_terminal()
-        && !lean_ctx::core::telemetry_consent::ci_detected(lean_ctx::core::host_env::var)
+        && !lean_ctx::core::host_env::ci_detected(lean_ctx::core::host_env::var)
 }
 
 fn flag_value<'a>(rest: &'a [String], names: &[&str]) -> Option<&'a str> {

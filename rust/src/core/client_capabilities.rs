@@ -372,22 +372,6 @@ pub(crate) fn handshake() -> Option<ClientHandshake> {
         .and_then(|slot| slot.lock().ok().and_then(|guard| guard.clone()))
 }
 
-/// Whether any process recorded an MCP handshake within `max_age_secs`,
-/// recognised or not. Separates "no MCP client" (CLI and shell hooks only)
-/// from "a client LeanCTX does not recognise" for telemetry.
-pub(crate) fn handshake_seen(max_age_secs: u64) -> bool {
-    let Some(content) = persisted_path().and_then(|path| std::fs::read_to_string(path).ok()) else {
-        return false;
-    };
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    serde_json::from_str::<serde_json::Value>(&content)
-        .ok()
-        .and_then(|val| val.get("ts").and_then(serde_json::Value::as_u64))
-        .is_some_and(|ts| now.saturating_sub(ts) <= max_age_secs)
-}
-
 static GLOBAL: OnceLock<Mutex<ClientMcpCapabilities>> = OnceLock::new();
 
 pub(crate) fn global() -> &'static Mutex<ClientMcpCapabilities> {
@@ -623,10 +607,6 @@ mod tests {
                     reference.max_tools
                 ),
                 "{name}"
-            );
-            assert!(
-                crate::core::telemetry_v2::ClientFamily::from_client_id(id).is_some(),
-                "{id} has a wire family"
             );
             // A persisted id is re-detected as the same host.
             assert_eq!(identify_client(id), id, "{id}");

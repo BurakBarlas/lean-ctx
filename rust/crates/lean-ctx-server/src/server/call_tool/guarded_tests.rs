@@ -276,10 +276,8 @@ fn active_policy_disables_response_cache_reuse() {
     ));
 }
 
-/// The daily telemetry flush is scheduled off `background_tick`, so a call
-/// rejected before dispatch must still advance it. Under the old gate
-/// (`call_count`, only moved by `record_checkpoint`) a default install
-/// never reached the cadence boundary and never sent a batch.
+/// Archive cleanup is paced off `background_tick`, so a call rejected before
+/// dispatch must still advance it.
 #[tokio::test(flavor = "multi_thread")]
 async fn background_tick_counts_calls_rejected_before_dispatch() {
     use std::sync::atomic::Ordering;

@@ -147,7 +147,7 @@ from = [
   "daemon_client", "dropin", "gitlab_bootstrap", "heatmap", "instructions",
   "ipc", "kits", "lsp", "marked_block", "mcp_stdio", "proxy_autostart",
   "report", "rewrite_registry", "rules_inject", "shell", "shell_hook",
-  "telemetry_transport", "terminal_ui", "test_env", "tool_defs",
+  "terminal_ui", "test_env", "tool_defs",
 ]
 
 [[no_inbound]]
@@ -157,5 +157,5 @@ from = [
   "daemon_client", "dropin", "gitlab_bootstrap", "heatmap", "instructions",
   "ipc", "kits", "lsp", "marked_block", "mcp_stdio", "proxy_autostart",
   "report", "rewrite_registry", "rules_inject", "shell", "shell_hook",
-  "telemetry_transport", "terminal_ui", "test_env", "tool_defs",
+  "terminal_ui", "test_env", "tool_defs",
 ]
